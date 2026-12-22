@@ -125,8 +125,8 @@ Assert-Spec "裁決演出期間介面不遮擋學生（右側停靠快報、底�
   $css.Contains('body.in-verdict #desk-hud') -and $css.Contains('right: 16px;') -and $css.Contains('top: 14%;') -and
   $game.Contains("document.body.classList.add('in-verdict')")
 )
-Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人稱長髮淡粉長裙女老師＋粉紅蝴蝶結＋粉紅塑膠拖鞋＋綠色聯絡簿大招 (v1.6)" (
-  $html.Contains('css/style.css?v=1.6') -and $html.Contains('js/game.js?v=1.6') -and $html.Contains('__AUTO_START_QUEUED__') -and
+Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人稱長髮淡粉長裙女老師＋粉紅蝴蝶結＋粉紅塑膠拖鞋＋綠色聯絡簿大招 (v1.7)" (
+  $html.Contains('css/style.css?v=1.7') -and $html.Contains('js/game.js?v=1.7') -and $html.Contains('__AUTO_START_QUEUED__') -and
   -not $html.Contains('btn-lock-target') -and -not $html.Contains('btn-turn-180') -and -not $html.Contains('camera-quick-bar') -and
   -not $css.Contains('#camera-quick-bar') -and $html.Contains('slider-sens') -and
   $scene.Contains('createTeacherAvatar') -and $scene.Contains('hairCascade') -and $scene.Contains('skirtGroup') -and
@@ -136,6 +136,12 @@ Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人�
   $game.Contains('綠色聯絡簿風暴') -and $game.Contains('playerFacingYaw') -and $game.Contains('computeThirdPersonCameraDist') -and
   $css.Contains('touch-action: pan-y;') -and $css.Contains('touch-action: manipulation;') -and
   $game.Contains('createSafeRenderer') -and $game.Contains('lookVelYaw') -and $game.Contains('pointercancel')
+)
+
+Assert-Spec "結算畫面【隔天上班】返回主頁面，且主頁面重設為醒目的客製班牌工作區" (
+  $html.Contains('start-class-studio') -and $html.Contains('doorplate-live') -and $html.Contains('class-quick-chips') -and
+  $html.Contains('客製你的專屬班級名稱') -and $css.Contains('.start-hero-board') -and
+  $game.Contains("dom.btnRestart.addEventListener('click'") -and $game.Contains('showPreGameClassPrompt()')
 )
 
 # 7. Backward-hop dodge, 50% reduced enemy AoE radius, Boss HP guaranteed 0% on final blow, 50+ unique student taunts & apology hit lines

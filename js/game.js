@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.6';
+import * as THREE from '../vendor/three.module.min.js?v=1.7';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -11,8 +11,8 @@ import {
   BRAWL_COLLEAGUE_TAUNTS,
   BRAWL_DINO_TAUNTS,
   COMBAT_TAUNTS
-} from './cases.js?v=1.6';
-import { audio } from './audio.js?v=1.6';
+} from './cases.js?v=1.7';
+import { audio } from './audio.js?v=1.7';
 import {
   createCampusWorld,
   createCharacter,
@@ -24,7 +24,7 @@ import {
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js?v=1.6';
+} from './scene.js?v=1.7';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -155,6 +155,7 @@ const dom = {
   startOverlay: $('start-overlay'),
   startClassPreview: $('start-class-preview'),
   startInputClass: $('start-input-class'),
+  quickClassChips: Array.from(document.querySelectorAll('.quick-class-chip')),
   btnStartRandom: $('btn-start-random'),
   btnStartGame: $('btn-start-game'),
   dossierModal: $('dossier-modal'),
@@ -2430,6 +2431,7 @@ function resetToDesk() {
   ultOrbitGroup.visible = false;
   dom.btnThrowLabel.textContent = '丟拖鞋';
 
+  document.body.classList.remove('in-start');
   document.body.classList.remove('in-brawl');
   document.body.classList.remove('in-verdict');
   dom.deskHud.classList.remove('hidden');
@@ -2456,12 +2458,16 @@ function resetToDesk() {
 function showPreGameClassPrompt() {
   resetToDesk();
   state.phase = 'START';
+  document.body.classList.add('in-start');
   dom.caseCard.classList.add('hidden');
   dom.deskHud.classList.add('hidden');
   dom.btnLeaveSeat.classList.add('hidden');
   dom.controlsLayer.classList.add('hidden');
-  dom.startInputClass.value = '';
-  dom.startClassPreview.textContent = '留白將自動隨機分班！';
+  if (dom.startInputClass) dom.startInputClass.value = '';
+  if (dom.startClassPreview) dom.startClassPreview.textContent = '🎲 留白自動隨機分班';
+  if (dom.quickClassChips) {
+    dom.quickClassChips.forEach(ch => ch.classList.remove('active'));
+  }
   dom.startOverlay.classList.remove('hidden');
 }
 
@@ -2475,6 +2481,7 @@ function startFromPreGame() {
   const clsObj = !cRaw ? generateRandomClassName() : normalizeClassName(cRaw);
   applyClassName(clsObj, true);
 
+  document.body.classList.remove('in-start');
   dom.startOverlay.classList.add('hidden');
   state.phase = 'DESK';
   dom.caseCard.classList.remove('hidden');
@@ -3332,15 +3339,31 @@ dom.btnLeaveSeat.addEventListener('click', () => enterBrawlMode());
 function updateStartPreview() {
   if (!dom.startInputClass || !dom.startClassPreview) return;
   const cRaw = dom.startInputClass.value.trim().replace(/班+$/u, '');
+  if (dom.quickClassChips) {
+    dom.quickClassChips.forEach(ch => ch.classList.toggle('active', Boolean(cRaw) && ch.dataset.class === cRaw));
+  }
   if (!cRaw) {
-    dom.startClassPreview.textContent = '留白將自動隨機分班！';
+    dom.startClassPreview.textContent = '🎲 留白自動隨機分班';
     return;
   }
-  dom.startClassPreview.textContent = `${SCHOOL_NAME}・${cRaw}班`;
+  dom.startClassPreview.textContent = `${cRaw}班`;
 }
 if (dom.startInputClass) {
   dom.startInputClass.addEventListener('input', updateStartPreview);
   dom.startInputClass.addEventListener('keydown', e => { if (e.key === 'Enter') startFromPreGame(); });
+}
+if (dom.quickClassChips && dom.quickClassChips.length > 0) {
+  dom.quickClassChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      audio.ensureContext();
+      audio.playGrillPop();
+      if (dom.startInputClass) dom.startInputClass.value = chip.dataset.class || '';
+      updateStartPreview();
+    });
+  });
 }
 if (dom.btnStartRandom) {
   dom.btnStartRandom.addEventListener('click', () => {
@@ -3352,7 +3375,7 @@ if (dom.btnStartRandom) {
     const cur = dom.startInputClass ? dom.startInputClass.value.trim().replace(/班+$/u, '') : '';
     const rnd = generateRandomClassName(cur);
     if (dom.startInputClass) dom.startInputClass.value = rnd.name;
-    if (dom.startClassPreview) dom.startClassPreview.textContent = `${SCHOOL_NAME}・${rnd.label}`;
+    updateStartPreview();
   });
 }
 if (dom.btnStartGame) {
@@ -3437,8 +3460,11 @@ if (dom.sliderSens) {
   });
 }
 
-// Result card buttons
-dom.btnRestart.addEventListener('click', resetToDesk);
+// Result card buttons ("隔天上班" returns cleanly to the main start page!)
+dom.btnRestart.addEventListener('click', () => {
+  audio.ensureContext();
+  showPreGameClassPrompt();
+});
 dom.btnShare.addEventListener('click', () => {
   const txt = `【老師說了算｜${SCHOOL_NAME} ${state.classLabel}】稱號：${dom.resultTitle.textContent}｜已處理 ${state.handled} 件突發狀況｜粉紅拖鞋教訓 ${state.stats.koTotal} 人（踹進生態池 ${state.stats.pondDrops} 次）｜${dom.resultStrictLabel.textContent}！`;
   if (navigator.clipboard && navigator.clipboard.writeText) {

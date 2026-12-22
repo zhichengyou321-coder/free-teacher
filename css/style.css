@@ -991,69 +991,319 @@ button, input, select, label {
   max-width: 100%;
 }
 
-/* ===== Pre-Game Start / Class Registration Overlay ===== */
-.start-paper {
-  width: min(540px, 94vw);
+/* ===== Pre-Game Main Page & Interactive Class Nameplate Studio ===== */
+body.in-start #hud-top,
+body.in-start #desktop-hints {
+  display: none !important;
+}
+
+.start-backdrop {
+  background: radial-gradient(circle at 50% 35%, rgba(28, 18, 9, 0.56), rgba(10, 6, 3, 0.8));
+  backdrop-filter: blur(4px);
+}
+
+.start-card {
+  width: min(560px, 95vw);
+  max-height: 94dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: linear-gradient(180deg, #fdf8ec 0%, #f5ebd4 100%);
+  border: 3.5px solid #6b3e1b;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(8, 4, 1, 0.72), 0 0 0 2px rgba(254, 240, 138, 0.28);
   text-align: center;
-  border: 4px double #7c2d12;
-  padding: 18px 22px 20px;
-  box-shadow: 0 20px 48px rgba(10, 5, 2, 0.62), inset 0 0 0 4px rgba(217, 169, 98, 0.22);
 }
+
+.start-hero-board {
+  background:
+    radial-gradient(ellipse at 25% 20%, rgba(255, 255, 255, 0.08), transparent 55%),
+    linear-gradient(160deg, #163d2d 0%, #1f543e 55%, #153628 100%);
+  padding: 18px 20px 15px;
+  border-bottom: 5px solid #8b5a2b;
+  box-shadow: inset 0 -3px 0 rgba(254, 240, 138, 0.35);
+}
+
 .start-school-kicker {
-  font-size: 12.5px;
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(12, 29, 21, 0.55);
+  border: 1px solid rgba(254, 240, 138, 0.42);
+  font-size: 12px;
   font-weight: 900;
-  color: #1f5c43;
-  letter-spacing: 0.14em;
-  margin-bottom: 4px;
+  color: #fef08a;
+  letter-spacing: 0.12em;
+  margin-bottom: 7px;
 }
+
 .paper-title.start-main-title {
-  font-size: clamp(30px, 4.6vw, 38px);
-  color: #8c1d18;
-  letter-spacing: 0.2em;
-  text-shadow: 0 2px 0 rgba(254, 240, 138, 0.9), 0 4px 10px rgba(124, 29, 24, 0.18);
-  padding-bottom: 8px;
-  margin-bottom: 8px;
+  font-size: clamp(32px, 5vw, 42px);
+  color: #fffef5;
+  border-bottom: none;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-shadow: 0 3px 0 #0f291e, 0 6px 18px rgba(0, 0, 0, 0.45);
+  padding-bottom: 2px;
+  margin-bottom: 6px;
 }
+
 .start-tagline {
-  font-size: 14px;
-  font-weight: 900;
-  color: #7c2d12;
-  margin-bottom: 11px;
-  letter-spacing: 0.03em;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 0;
+  letter-spacing: 0.04em;
   text-wrap: balance;
 }
+
+.start-card-body {
+  padding: 16px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
 .start-story-note {
   text-align: left;
-  background: rgba(255, 252, 242, 0.88);
-  border: 1.5px dashed rgba(140, 74, 30, 0.45);
-  border-left: 5px solid #b82924;
-  border-radius: 8px;
+  background: rgba(255, 253, 247, 0.85);
+  border: 1.5px solid rgba(139, 90, 43, 0.28);
+  border-left: 5px solid #ec4899;
+  border-radius: 10px;
   padding: 10px 13px;
-  margin-bottom: 13px;
+  margin-bottom: 0;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.58;
+  line-height: 1.54;
   color: #362212;
-  box-shadow: 0 3px 10px rgba(60, 32, 10, 0.08);
 }
 .start-story-note p + p {
-  margin-top: 6px;
+  margin-top: 5px;
 }
 .start-story-note b {
-  color: #991b1b;
+  color: #be185d;
   font-weight: 900;
 }
 .start-ps-note {
   font-size: 12px;
   font-weight: 800;
-  color: #1f5c43;
-  padding-top: 4px;
-  border-top: 1px solid rgba(120, 74, 34, 0.18);
+  color: #166534;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(120, 74, 34, 0.22);
 }
-.start-go-btn {
-  padding: 11px 24px;
+
+/* Highlighted Interactive Class Customizer Spotlight */
+.start-class-studio {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #d97706;
+  border-radius: 14px;
+  padding: 13px 14px 12px;
+  box-shadow: 0 8px 22px rgba(180, 83, 9, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #d97706, #b45309);
+  color: #fffef5;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  box-shadow: 0 3px 8px rgba(180, 83, 9, 0.32);
+}
+
+.studio-sub-tip {
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+/* Live Taiwanese Classroom Green Doorplate Preview */
+.doorplate-live {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #1b5e3c, #14462c);
+  border: 2.5px solid #ca8a04;
+  border-radius: 9px;
+  padding: 8px 12px;
+  box-shadow: inset 0 0 0 2px rgba(254, 249, 195, 0.18), 0 4px 10px rgba(15, 41, 27, 0.24);
+}
+.doorplate-school {
+  font-size: 13px;
+  font-weight: 800;
+  color: #bbf7d0;
+  letter-spacing: 0.08em;
+}
+.doorplate-sep {
+  color: rgba(254, 240, 138, 0.6);
+  font-weight: 900;
+}
+.doorplate-name {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fef08a;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* Prominent Input Row */
+.start-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.start-input-box {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 2.5px solid #b45309;
+  border-radius: 10px;
+  padding: 4px 10px;
+  box-shadow: inset 0 2px 4px rgba(120, 53, 15, 0.08);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  cursor: text;
+}
+.start-input-box:focus-within {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3.5px rgba(34, 197, 94, 0.28);
+}
+
+.start-input-ico {
   font-size: 16px;
-  box-shadow: 0 6px 18px rgba(124, 29, 24, 0.42);
+  color: #d97706;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.start-input-box input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 900;
+  color: #1f140a;
+  padding: 6px 2px;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+.start-input-box input::placeholder {
+  color: #a89075;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.start-input-unit {
+  font-size: 18px;
+  font-weight: 900;
+  color: #7c2d12;
+  padding-left: 4px;
+  border-left: 1.5px solid rgba(180, 83, 9, 0.22);
+  flex-shrink: 0;
+}
+
+.start-rand-btn {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 2px solid #b45309;
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  color: #451a03;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(180, 83, 9, 0.25);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.start-rand-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.start-rand-btn:active { transform: translateY(1px); }
+
+/* Quick One-Tap Family Class Chips */
+.class-quick-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-chips-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: #92400e;
+}
+.quick-class-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(180, 83, 9, 0.38);
+  background: #ffffff;
+  color: #451a03;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.quick-class-chip:hover {
+  background: #fef9c3;
+  border-color: #d97706;
+  transform: translateY(-1px);
+}
+.quick-class-chip.active {
+  background: linear-gradient(180deg, #16a34a, #15803d);
+  border-color: #14532d;
+  color: #fffef5;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.35);
+}
+
+/* Primary Start Bell CTA */
+.start-cta-row {
+  display: flex;
+  justify-content: center;
+}
+.btn-wood-primary.start-go-btn {
+  width: 100%;
+  padding: 13px 24px;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  border-radius: 12px;
+  border: 2.5px solid #fde68a;
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  color: #fffef5;
+  box-shadow: 0 8px 22px rgba(153, 27, 27, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.btn-wood-primary.start-go-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.btn-wood-primary.start-go-btn:active {
+  transform: translateY(1px);
 }
 
 /* ===== Inline "離開講桌開打" Button (Flow-Integrated in Desk Plaque Row — Zero Overlap!) ===== */
@@ -1891,61 +2141,90 @@ body.in-verdict .desk-sub-caption {
     min-width: 92px;
     padding: 8px 10px;
   }
-  /* Compact mobile cover so the Start button is ALWAYS 100% visible without scrolling even on iPhone SE (375x667)! */
-  .start-paper {
-    padding: 13px 14px 14px;
+  /* Compact mobile cover so the Class Customizer + Start CTA are 100% visible without scrolling even on iPhone SE (375x667)! */
+  .start-card {
+    border-radius: 14px;
+  }
+  .start-hero-board {
+    padding: 11px 12px 10px;
   }
   .start-school-kicker {
-    font-size: 11px;
-    margin-bottom: 2px;
+    font-size: 10.5px;
+    padding: 2px 9px;
+    margin-bottom: 4px;
   }
   .paper-title.start-main-title {
-    font-size: 26px;
-    padding-bottom: 5px;
-    margin-bottom: 6px;
+    font-size: 27px;
+    margin-bottom: 3px;
   }
   .start-tagline {
-    font-size: 12.5px;
-    margin-bottom: 7px;
+    font-size: 12px;
+  }
+  .start-card-body {
+    padding: 11px 12px 12px;
+    gap: 9px;
   }
   .start-story-note {
     padding: 7px 10px;
-    margin-bottom: 9px;
-    font-size: 12px;
-    line-height: 1.44;
+    font-size: 11.8px;
+    line-height: 1.42;
   }
   .start-story-note p + p {
-    margin-top: 4px;
+    margin-top: 3px;
   }
   .start-ps-note {
     font-size: 11px;
     padding-top: 3px;
   }
-  .class-intro {
-    font-size: 12.5px;
-    margin-bottom: 7px;
+  .start-class-studio {
+    padding: 9px 10px 9px;
+    gap: 7px;
   }
-  .class-preview-box {
-    padding: 6px 10px;
-    margin-bottom: 9px;
-    font-size: 13px;
+  .studio-badge {
+    font-size: 11.5px;
+    padding: 3px 9px;
   }
-  .class-preview-box strong {
-    font-size: 14.5px;
+  .studio-sub-tip {
+    font-size: 10.8px;
   }
-  .class-form-row {
-    margin-bottom: 11px;
+  .doorplate-live {
+    padding: 6px 8px;
   }
-  .class-field input {
-    width: 162px;
-    padding: 6px 10px;
+  .doorplate-school {
+    font-size: 11.5px;
+  }
+  .doorplate-name {
     font-size: 15px;
   }
-  .class-modal-actions {
-    gap: 8px;
+  .start-input-box {
+    padding: 2px 8px;
+  }
+  .start-input-box input {
+    font-size: 15px;
+    padding: 5px 2px;
+  }
+  .start-input-box input::placeholder {
+    font-size: 12.5px;
+  }
+  .start-input-unit {
+    font-size: 15px;
+  }
+  .start-rand-btn {
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  .class-quick-chips {
+    gap: 4px;
+  }
+  .quick-chips-label {
+    font-size: 11px;
+  }
+  .quick-class-chip {
+    padding: 3px 8px;
+    font-size: 11.5px;
   }
   .start-go-btn {
-    padding: 10px 18px;
-    font-size: 15px;
+    padding: 10px 16px;
+    font-size: 16px;
   }
 }

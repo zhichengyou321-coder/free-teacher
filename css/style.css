@@ -1418,6 +1418,7 @@ body.in-start #desktop-hints {
 .action-circle {
   position: relative;
   pointer-events: auto;
+  touch-action: none;
   border-radius: 50%;
   border: 3px solid #f5deb3;
   color: #fff;

@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.7';
+import * as THREE from '../vendor/three.module.min.js?v=1.8';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -11,8 +11,8 @@ import {
   BRAWL_COLLEAGUE_TAUNTS,
   BRAWL_DINO_TAUNTS,
   COMBAT_TAUNTS
-} from './cases.js?v=1.7';
-import { audio } from './audio.js?v=1.7';
+} from './cases.js?v=1.8';
+import { audio } from './audio.js?v=1.8';
 import {
   createCampusWorld,
   createCharacter,
@@ -24,7 +24,7 @@ import {
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js?v=1.7';
+} from './scene.js?v=1.8';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -34,6 +34,12 @@ const ACT2_BONUS_TIME = 55;
 const VERDICT_AUTO_NEXT = 7.0;
 const ENEMY_AOE_RADIUS = 1.05; // Reduced by 50% (was 2.1) for crisp fair dodging!
 const BOSS_AOE_RADIUS = 1.6;   // Reduced by 50% (was 3.2) for crisp fair dodging!
+// Teacher attack cooldowns halved by 50% for ultra-snappy move+attack combat!
+const SLAP_CD = 0.11;     // Was 0.22s
+const THROW_CD = 0.275;   // Was 0.55s
+const KICK_CD = 0.36;     // Was 0.72s
+const SLAP_ANIM_DUR = 0.18;
+const KICK_ANIM_DUR = 0.24;
 const SCHOOL_NAME = '日光國民小學';
 const CLASS_STORAGE_KEY = 'free_teacher_sunlight_class_v2';
 const SENS_STORAGE_KEY = 'free_teacher_look_sens_v1';
@@ -343,6 +349,7 @@ const state = {
 const keys = {};
 const joy = { active: false, dx: 0, dy: 0, pointerId: null };
 const lookDrag = { active: false, lastX: 0, lastY: 0, startX: 0, startY: 0, lastTime: 0, pointerType: 'mouse', moved: false, pointerId: null };
+const slapHold = { active: false, pointerId: null };
 const raycaster = new THREE.Raycaster();
 
 function isBrawlPhase() {
@@ -1831,10 +1838,12 @@ function performSlipperSlap(forcedTarget = null) {
 
   state.combo = (state.combo % 3) + 1;
   state.comboResetTimer = 0.9;
-  state.slapAnim = 0.28;
-  state.slapCd = 0.22;
+  state.slapAnim = SLAP_ANIM_DUR;
+  state.slapCd = SLAP_CD;
   audio.playSlipperSlap(state.combo);
 
+  const activeMove = getMoveInputVector();
+  const isActivelyMoving = activeMove.lengthSq() > 0.04;
   const target = forcedTarget || findNearestTarget(5.8, false);
   if (target) {
     const to = new THREE.Vector3().subVectors(target.pos, state.playerPos);
@@ -1843,10 +1852,16 @@ function performSlipperSlap(forcedTarget = null) {
     if (dist > 0.05) {
       // Turn the 3D teacher avatar toward the target without yanking the third-person camera!
       state.playerFacingYaw = Math.atan2(to.x, to.z);
-      // Auto-dash lunge right up to target like Free Judge!
+      // When moving, use a gentle forward step so simultaneous move+attack stays 100% fluid and never fights player movement!
       if (dist > 1.35) {
-        const step = Math.min(dist - 1.15, 2.35);
-        state.playerPos.addScaledVector(to.normalize(), step);
+        const dirTo = to.normalize();
+        if (!isActivelyMoving) {
+          const step = Math.min(dist - 1.15, 2.35);
+          state.playerPos.addScaledVector(dirTo, step);
+        } else if (dirTo.dot(activeMove.clone().normalize()) > 0.1) {
+          const step = Math.min(dist - 1.15, 0.85);
+          state.playerPos.addScaledVector(dirTo, step);
+        }
       }
     }
   }
@@ -1889,8 +1904,8 @@ function performSlipperThrow() {
   if (boomerang.active || state.throwCd > 0) return;
 
   audio.playSlipperThrow();
-  state.throwCd = 0.55;
-  state.slapAnim = 0.24;
+  state.throwCd = THROW_CD;
+  state.slapAnim = SLAP_ANIM_DUR;
 
   const isUlt = state.ultActiveTimer > 0;
   boomerang.active = true;
@@ -1914,7 +1929,7 @@ function performSlipperThrow() {
   }
 
   boomerang.pos.copy(startPos).addScaledVector(dir, 0.7);
-  boomerang.vel.copy(dir).multiplyScalar(isUlt ? 24 : 19);
+  boomerang.vel.copy(dir).multiplyScalar(isUlt ? 30 : 25);
   boomerang.mesh.visible = !isUlt;
   boomerang.goldMesh.visible = isUlt;
   boomerang.mesh.position.copy(boomerang.pos);
@@ -1940,8 +1955,8 @@ function performKick() {
   if (state.phase !== 'BRAWL_ACT1' && state.phase !== 'BRAWL_ACT2') return;
   if (state.kickCd > 0) return;
 
-  state.kickCd = 0.72;
-  state.kickAnim = 0.36;
+  state.kickCd = KICK_CD;
+  state.kickAnim = KICK_ANIM_DUR;
   audio.playKick();
   addShake(0.09, 0.16);
 
@@ -2413,6 +2428,8 @@ function resetToDesk() {
   state.vaultVelY = 0;
   state.ultCharge = 0;
   state.ultActiveTimer = 0;
+  slapHold.active = false;
+  slapHold.pointerId = null;
   state.doorOpen = false;
   state.doorAngle = 0;
   state.act1KOs = 0;
@@ -2553,15 +2570,15 @@ function updateBoomerang(dt) {
 
   if (!boomerang.returning) {
     boomerang.pos.addScaledVector(boomerang.vel, dt);
-    if (boomerang.travelTime > 0.52) {
+    if (boomerang.travelTime > 0.34) {
       boomerang.returning = true;
     }
   } else {
-    // Smooth homing return directly into teacher's right hand!
+    // Smooth snappy homing return directly into teacher's right hand!
     const handTarget = state.playerPos.clone().add(new THREE.Vector3(0, 1.18 + state.vaultY, 0));
     const toHand = new THREE.Vector3().subVectors(handTarget, boomerang.pos);
     const dist = toHand.length();
-    if (dist < 1.1 || boomerang.travelTime > 2.2) {
+    if (dist < 1.15 || boomerang.travelTime > 1.35) {
       boomerang.active = false;
       boomerang.mesh.visible = false;
       boomerang.goldMesh.visible = false;
@@ -2573,7 +2590,7 @@ function updateBoomerang(dt) {
       audio.playSlipperCatch();
       return;
     }
-    boomerang.pos.addScaledVector(toHand.normalize(), 24 * dt);
+    boomerang.pos.addScaledVector(toHand.normalize(), 36 * dt);
   }
 
   activeMesh.position.copy(boomerang.pos);
@@ -3001,9 +3018,9 @@ function updateTeacherAvatar(dt, elapsed, isMoving, moveVec) {
     p.rightArm.rotation.set(-0.48 + Math.sin(elapsed * 3.0) * 0.05, 0, 0.16);
   }
 
-  // Expressive combat attack overlays (Pink Plastic Slipper Slap & High Kick!)
+  // Expressive combat attack overlays (Pink Plastic Slipper Slap & High Kick — blends smoothly with running legs!)
   if (state.slapAnim > 0) {
-    const prog = 1 - state.slapAnim / 0.28;
+    const prog = 1 - state.slapAnim / SLAP_ANIM_DUR;
     const swing = Math.sin(prog * Math.PI);
     const side = state.combo % 2 === 1 ? 1 : -1;
     bg.rotation.y = swing * 0.48 * side;
@@ -3012,7 +3029,7 @@ function updateTeacherAvatar(dt, elapsed, isMoving, moveVec) {
     p.leftArm.rotation.set(-0.5, 0, -0.45 * swing);
   }
   if (state.kickAnim > 0) {
-    const prog = 1 - state.kickAnim / 0.36;
+    const prog = 1 - state.kickAnim / KICK_ANIM_DUR;
     const thrust = Math.sin(prog * Math.PI);
     bg.rotation.x = -thrust * 0.24;
     if (skirt) skirt.rotation.x = -thrust * 0.24;
@@ -3066,9 +3083,9 @@ function animate() {
     if (state.comboResetTimer <= 0) state.combo = 0;
   }
 
-  // Cooldown radial/curtain overlays on action buttons
-  dom.btnThrow.querySelector('.cd-mask').style.transform = `scaleY(${boomerang.active ? 1 : Math.min(1, state.throwCd / 0.55)})`;
-  dom.btnKick.querySelector('.cd-mask').style.transform = `scaleY(${Math.min(1, state.kickCd / 0.72)})`;
+  // Cooldown radial/curtain overlays on action buttons (synced with halved attack cooldowns!)
+  dom.btnThrow.querySelector('.cd-mask').style.transform = `scaleY(${boomerang.active ? 1 : Math.min(1, state.throwCd / THROW_CD)})`;
+  dom.btnKick.querySelector('.cd-mask').style.transform = `scaleY(${Math.min(1, state.kickCd / KICK_CD)})`;
   dom.btnDodge.querySelector('.cd-mask').style.transform = `scaleY(${Math.min(1, state.dodgeCd / 0.85)})`;
 
   // Verdict Newspaper auto-advance timer & choreographed 3D verdict scene!
@@ -3129,7 +3146,12 @@ function animate() {
       triggerSunsetClockOut();
     }
 
-    // Player movement & auto-vaulting over wooden classroom desks (Always 100% free — never immobilized!)
+    // Allow seamless continuous move+attack while holding Space or holding the Slap button (multi-touch!)
+    if ((keys['Space'] || slapHold.active) && state.slapCd <= 0) {
+      performSlipperSlap();
+    }
+
+    // Player movement & auto-vaulting over wooden classroom desks (Always 100% free — move & attack simultaneously!)
     if (state.dodgeTimer > 0) {
       state.playerPos.addScaledVector(state.dodgeDir, 12.5 * dt);
       brawlMoveVec.copy(state.dodgeDir);
@@ -3428,12 +3450,30 @@ dom.subjectFilter.addEventListener('change', e => {
   showToast(`已切換場景庫：${label}`);
 });
 
-// Combat buttons
-dom.btnSlap.addEventListener('click', () => performSlipperSlap());
-dom.btnThrow.addEventListener('click', performSlipperThrow);
-dom.btnKick.addEventListener('click', performKick);
-dom.btnDodge.addEventListener('click', performDodge);
-dom.btnUlt.addEventListener('click', performTeacherUlt);
+// Combat buttons: fire IMMEDIATELY on pointerdown for true dual-thumb simultaneous Move + Attack on mobile (with click fallback for accessibility/tests!)
+function bindActionButton(btn, fn, trackSlapHold = false) {
+  let lastPointerDownAt = 0;
+  btn.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    e.preventDefault();
+    lastPointerDownAt = performance.now();
+    if (trackSlapHold) {
+      slapHold.active = true;
+      slapHold.pointerId = e.pointerId;
+    }
+    fn();
+  });
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (performance.now() - lastPointerDownAt < 380) return;
+    fn();
+  });
+}
+bindActionButton(dom.btnSlap, () => performSlipperSlap(), true);
+bindActionButton(dom.btnThrow, performSlipperThrow);
+bindActionButton(dom.btnKick, performKick);
+bindActionButton(dom.btnDodge, performDodge);
+bindActionButton(dom.btnUlt, performTeacherUlt);
 
 // Modals & Audio
 dom.btnDossier.addEventListener('click', () => { audio.ensureContext(); dom.dossierModal.classList.remove('hidden'); });
@@ -3529,6 +3569,11 @@ window.addEventListener('keydown', e => {
 
 window.addEventListener('keyup', e => {
   keys[e.code] = false;
+});
+window.addEventListener('blur', () => {
+  Object.keys(keys).forEach(k => { keys[k] = false; });
+  slapHold.active = false;
+  slapHold.pointerId = null;
 });
 
 // Canvas pointer drag (smooth mobile touch acceleration + flick inertia + true multi-touch isolation!)
@@ -3628,6 +3673,11 @@ function releasePointer(e, isCancel = false) {
     }
   }
 
+  if (slapHold.active && e.pointerId === slapHold.pointerId) {
+    slapHold.active = false;
+    slapHold.pointerId = null;
+  }
+
   if (joy.active && e.pointerId === joy.pointerId) {
     joy.active = false;
     joy.pointerId = null;
@@ -3707,6 +3757,9 @@ window.__FREE_TEACHER__ = {
     camYaw: Number(state.yaw.toFixed(3)),
     enemyAoERadius: ENEMY_AOE_RADIUS,
     bossAoERadius: BOSS_AOE_RADIUS,
+    slapCdConst: SLAP_CD,
+    throwCdConst: THROW_CD,
+    kickCdConst: KICK_CD,
     studentTauntCount: BRAWL_STUDENT_TAUNTS.length,
     studentApologyCount: COMBAT_TAUNTS.studentHit.length,
     bossHpWidth: dom.bossHpFill.style.width || ''

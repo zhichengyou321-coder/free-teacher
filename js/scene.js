@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.5';
+import * as THREE from '../vendor/three.module.min.js?v=1.6';
 
 // ===== Procedural Canvas Textures (Zero External Assets) =====
 
@@ -833,7 +833,7 @@ export function createFirstPersonRig(camera) {
   legAnkle.position.z = -0.08;
   const skirtCuff = new THREE.Mesh(
     new THREE.BoxGeometry(0.26, 0.24, 0.34),
-    new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.8 })
   );
   skirtCuff.position.z = 0.22;
   const footSlipper = makeSlipperMesh(1.15, false);
@@ -867,10 +867,11 @@ export function createTeacherAvatar() {
   });
 
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.62 });
-  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.82 });
-  const skirtTrimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 });
-  const skirtPleatMat = new THREE.MeshStandardMaterial({ color: 0x172c49, roughness: 0.85 });
-  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.80 });
+  const skirtTrimMat = new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.76 });
+  const skirtPleatMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.82 });
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.38 });
+  const ribbonDeepMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.36 });
 
   // ===== Flowing Long Female Hair (Bangs + Side Framing Locks + Multi-Tiered Back Hair Cascade + Pink Ribbon!) =====
   const head = teacher.parts.headGroup;
@@ -903,17 +904,25 @@ export function createTeacherAvatar() {
   hairTips.rotation.x = 0.12;
   hairTips.castShadow = true;
 
-  // Cute pink half-up hair ribbon bow on the back of her long hair!
-  const bowCenter = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 0.045), ribbonMat);
-  bowCenter.position.set(0, -0.14, -0.095);
-  const bowL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.035), ribbonMat);
-  bowL.position.set(-0.075, -0.14, -0.092);
-  bowL.rotation.z = 0.2;
-  const bowR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.035), ribbonMat);
-  bowR.position.set(0.075, -0.14, -0.092);
-  bowR.rotation.z = -0.2;
+  // Prominent 3D Pink Ribbon Bow on the back of her head (後腦杓粉色蝴蝶結 + 垂墜絲帶!)
+  const pinkBowGroup = new THREE.Group();
+  pinkBowGroup.position.set(0, -0.02, -0.098);
+  const bowKnot = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.055), ribbonDeepMat);
+  const bowWingL = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.095, 0.05), ribbonMat);
+  bowWingL.position.set(-0.095, 0.01, -0.005);
+  bowWingL.rotation.set(0, 0.14, 0.22);
+  const bowWingR = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.095, 0.05), ribbonMat);
+  bowWingR.position.set(0.095, 0.01, -0.005);
+  bowWingR.rotation.set(0, -0.14, -0.22);
+  const bowTailL = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.19, 0.026), ribbonDeepMat);
+  bowTailL.position.set(-0.055, -0.115, -0.014);
+  bowTailL.rotation.set(0.08, 0, -0.24);
+  const bowTailR = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.19, 0.026), ribbonDeepMat);
+  bowTailR.position.set(0.055, -0.115, -0.014);
+  bowTailR.rotation.set(0.08, 0, 0.24);
+  pinkBowGroup.add(bowKnot, bowWingL, bowWingR, bowTailL, bowTailR);
 
-  hairCascade.add(hairUpper, hairMid, hairTips, bowCenter, bowL, bowR);
+  hairCascade.add(hairUpper, hairMid, hairTips, pinkBowGroup);
   head.add(hairCascade);
 
   // ===== Soft Cream Blouse Collar + Red Teacher Lanyard =====

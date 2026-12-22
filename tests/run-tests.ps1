@@ -125,16 +125,31 @@ Assert-Spec "裁決演出期間介面不遮擋學生（右側停靠快報、底�
   $css.Contains('body.in-verdict #desk-hud') -and $css.Contains('right: 16px;') -and $css.Contains('top: 14%;') -and
   $game.Contains("document.body.classList.add('in-verdict')")
 )
-Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人稱長髮長裙女老師＋粉紅塑膠拖鞋＋綠色聯絡簿大招 (v1.5)" (
-  $html.Contains('css/style.css?v=1.5') -and $html.Contains('js/game.js?v=1.5') -and $html.Contains('__AUTO_START_QUEUED__') -and
+Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人稱長髮淡粉長裙女老師＋粉紅蝴蝶結＋粉紅塑膠拖鞋＋綠色聯絡簿大招 (v1.6)" (
+  $html.Contains('css/style.css?v=1.6') -and $html.Contains('js/game.js?v=1.6') -and $html.Contains('__AUTO_START_QUEUED__') -and
   -not $html.Contains('btn-lock-target') -and -not $html.Contains('btn-turn-180') -and -not $html.Contains('camera-quick-bar') -and
   -not $css.Contains('#camera-quick-bar') -and $html.Contains('slider-sens') -and
   $scene.Contains('createTeacherAvatar') -and $scene.Contains('hairCascade') -and $scene.Contains('skirtGroup') -and
+  $scene.Contains('0xf9a8d4') -and $scene.Contains('pinkBowGroup') -and
   $scene.Contains('createContactBookMesh') -and $scene.Contains('家庭') -and $scene.Contains('0xec4899') -and
   $game.Contains('createTeacherAvatar') -and $game.Contains('createContactBookMesh') -and
   $game.Contains('綠色聯絡簿風暴') -and $game.Contains('playerFacingYaw') -and $game.Contains('computeThirdPersonCameraDist') -and
   $css.Contains('touch-action: pan-y;') -and $css.Contains('touch-action: manipulation;') -and
   $game.Contains('createSafeRenderer') -and $game.Contains('lookVelYaw') -and $game.Contains('pointercancel')
+)
+
+# 7. Backward-hop dodge, 50% reduced enemy AoE radius, Boss HP guaranteed 0% on final blow, 50+ unique student taunts & apology hit lines
+$tauntBlock = [regex]::Match($cases, '(?s)export const BRAWL_STUDENT_TAUNTS = \[(.*?)\];').Groups[1].Value
+$tauntLines = @([regex]::Matches($tauntBlock, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+$uniqueTaunts = @($tauntLines | Select-Object -Unique)
+Assert-Spec "離開講桌開打學生挑釁語錄至少 50 種完全不重複 (實際 $($uniqueTaunts.Count) 種) 且被擊中改說道歉求饒" (
+  $uniqueTaunts.Count -ge 50 -and $tauntLines.Count -eq $uniqueTaunts.Count -and
+  $cases.Contains('老師對不起我錯了！！') -and $cases.Contains('嗚嗚饒了我吧我馬上寫作業！') -and
+  $game.Contains('pickUniqueLine') -and $game.Contains('BRAWL_STUDENT_TAUNTS')
+)
+Assert-Spec "閃躲改為往後跳、敵人紅圈攻擊範圍縮小 50% (1.05 / 1.6)、Boss 最後一擊血條歸零" (
+  $game.Contains('multiplyScalar(-1)') -and $game.Contains('ENEMY_AOE_RADIUS = 1.05') -and $game.Contains('BOSS_AOE_RADIUS = 1.6') -and
+  $game.Contains('n.hp = Math.max(0, n.hp - dmg)') -and $game.Contains("dom.bossHpFill.style.width = '0%'")
 )
 Assert-Spec "原有根目錄《教室無雙》專案完整保留未受覆蓋" (Test-Path (Join-Path (Split-Path -Parent $root) 'index.html') -PathType Leaf)
 

@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.5';
+import * as THREE from '../vendor/three.module.min.js?v=1.6';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -7,9 +7,12 @@ import {
   SUBJECT_META,
   SUBJECT_KEYS,
   AMBIENT_CLASSROOM_QUIPS,
+  BRAWL_STUDENT_TAUNTS,
+  BRAWL_COLLEAGUE_TAUNTS,
+  BRAWL_DINO_TAUNTS,
   COMBAT_TAUNTS
-} from './cases.js?v=1.5';
-import { audio } from './audio.js?v=1.5';
+} from './cases.js?v=1.6';
+import { audio } from './audio.js?v=1.6';
 import {
   createCampusWorld,
   createCharacter,
@@ -21,7 +24,7 @@ import {
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js?v=1.5';
+} from './scene.js?v=1.6';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -29,6 +32,8 @@ const ULT_KO_COST = 3;    // Every 3 KOs unlocks Teacher Ultimate!
 const ACT1_TIME = 65;     // Seconds until 4:00 PM clock-out in Act 1
 const ACT2_BONUS_TIME = 55;
 const VERDICT_AUTO_NEXT = 7.0;
+const ENEMY_AOE_RADIUS = 1.05; // Reduced by 50% (was 2.1) for crisp fair dodging!
+const BOSS_AOE_RADIUS = 1.6;   // Reduced by 50% (was 3.2) for crisp fair dodging!
 const SCHOOL_NAME = '日光國民小學';
 const CLASS_STORAGE_KEY = 'free_teacher_sunlight_class_v2';
 const SENS_STORAGE_KEY = 'free_teacher_look_sens_v1';
@@ -357,6 +362,20 @@ function snapLook(yaw = 0, pitch = -0.07) {
   state.targetPitch = pitch;
   state.lookVelYaw = 0;
 }
+
+// Shuffle-bag dialogue picker so classroom taunts (60+) & hit apologies (26+) NEVER repeat back-to-back!
+const dialogueDecks = new Map();
+function pickUniqueLine(deckKey, pool) {
+  if (!pool || pool.length === 0) return '';
+  let deck = dialogueDecks.get(deckKey);
+  if (!deck || deck.length === 0) {
+    deck = shuffle(pool);
+    dialogueDecks.set(deckKey, deck);
+  }
+  return deck.pop();
+}
+
+let lastTauntBubbleTime = 0;
 
 // ===== Utility Helpers =====
 function randChoice(arr) {
@@ -1614,7 +1633,7 @@ function enterBrawlMode(initialTarget = null) {
   setCombatUiVisible(true);
   dom.actBadge.textContent = `第一幕・${state.classLabel}大亂鬥`;
 
-  // Stand up all classroom students & culprits!
+  // Stand up all classroom students & culprits (nudge front culprit slightly back so teacher never overlaps them!)
   state.npcs.forEach(n => {
     if (n.seated) {
       n.seated = false;
@@ -1623,6 +1642,9 @@ function enterBrawlMode(initialTarget = null) {
       n.char.setMood(Math.random() < 0.5 ? 'shock' : 'angry');
     } else if (n.state !== 'knocked') {
       n.state = 'active';
+      if (n === state.culpritActor && n.pos.z < 0.1) {
+        n.pos.z = 0.45;
+      }
     }
   });
 
@@ -1962,18 +1984,13 @@ function performDodge() {
   if (state.dodgeCd > 0) return;
 
   audio.playDodge();
-  state.dodgeTimer = 0.24;
+  state.dodgeTimer = 0.26;
   state.dodgeCd = 0.85;
 
-  const move = getMoveInputVector();
-  if (move.lengthSq() > 0.05) {
-    state.dodgeDir.copy(move.normalize());
-    state.playerFacingYaw = Math.atan2(state.dodgeDir.x, state.dodgeDir.z);
-  } else {
-    state.dodgeDir.copy(getForwardVector());
-  }
-  state.vaultY = Math.max(state.vaultY, 0.22);
-  state.vaultVelY = 3.2;
+  // Always hop cleanly BACKWARD (往後跳閃避!) opposite the teacher's current facing direction
+  state.dodgeDir.copy(getForwardVector()).multiplyScalar(-1);
+  state.vaultY = Math.max(state.vaultY, 0.24);
+  state.vaultVelY = 4.6;
 }
 
 function performTeacherUlt() {
@@ -2034,11 +2051,18 @@ function hitEnemy(n, dmg, knockbackVel, source = 'slap', breaksShield = false) {
     n.aoe = null;
   }
 
-  n.hp -= dmg;
+  n.hp = Math.max(0, n.hp - dmg);
   particles.burstStars(n.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), n.isBoss ? 14 : 10, source === 'ult' ? 0xfacc15 : 0xfef08a);
+
+  // Immediately keep Boss HP bar synced (and guaranteed 0% on the final killing blow!)
+  if (n.isBoss) {
+    const bossPct = Math.max(0, (n.hp / n.maxHp) * 100);
+    dom.bossHpFill.style.width = `${bossPct}%`;
+  }
 
   if (n.hp <= 0) {
     // KNOCKOUT!
+    n.hp = 0;
     n.state = 'knocked';
     n.knockedTimer = n.isBoss ? 99 : 4.2;
     n.vel.copy(knockbackVel);
@@ -2062,11 +2086,12 @@ function hitEnemy(n, dmg, knockbackVel, source = 'slap', breaksShield = false) {
       }
     }
 
-    const quipPool = n.category === 'angel' ? COMBAT_TAUNTS.angelHit
-      : n.category === 'colleague' ? COMBAT_TAUNTS.colleagueHit
-      : n.category === 'dino_parent' ? COMBAT_TAUNTS.dinoHit
-      : COMBAT_TAUNTS.studentHit;
-    spawnBubble(randChoice(quipPool), n.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 'angry', 2.2, n);
+    const hitDeckKey = n.category === 'angel' ? 'angelHit'
+      : n.category === 'colleague' ? 'colleagueHit'
+      : n.category === 'dino_parent' ? 'dinoHit'
+      : 'studentHit';
+    const hitLine = pickUniqueLine(hitDeckKey, COMBAT_TAUNTS[hitDeckKey]);
+    spawnBubble(hitLine, n.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 'cheer', 2.4, n);
 
     if (state.phase === 'BRAWL_ACT1') {
       state.act1KOs++;
@@ -2075,6 +2100,8 @@ function hitEnemy(n, dmg, knockbackVel, source = 'slap', breaksShield = false) {
       }
     } else if (state.phase === 'BRAWL_ACT2') {
       if (n.isBoss) {
+        dom.bossHpFill.style.width = '0%';
+        dom.bossName.textContent = '終極恐龍家長會長（已擊敗！）';
         // Launch Boss spectacularly toward the Ecological Pond!
         n.vel.set(Math.max(4.5, 7.3 - n.pos.x), 8.2, (26.0 - n.pos.z) * 0.65);
         triggerVictoryEnding();
@@ -2092,10 +2119,14 @@ function hitEnemy(n, dmg, knockbackVel, source = 'slap', breaksShield = false) {
     updateBrawlHUD();
     updateUltButtonUI();
   } else {
-    // Staggered but still standing (Colleagues, Dinosaur Parents, Boss)
+    // Staggered but still standing (Colleagues, Dinosaur Parents, Boss, or 2-HP students)
     n.vel.copy(knockbackVel).multiplyScalar(0.45);
     n.vel.y = Math.min(2.6, n.vel.y);
     n.char.setMood('shock');
+    if (n.category === 'naughty' || n.category === 'bad_student' || n.category === 'angel') {
+      const apology = pickUniqueLine('studentHit', COMBAT_TAUNTS.studentHit);
+      spawnBubble(apology, n.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 'cheer', 2.0, n);
+    }
     setTimeout(() => {
       if (n.state !== 'knocked') n.char.setMood('angry');
     }, 350);
@@ -2308,7 +2339,7 @@ function updateBrawlHUD() {
       html += `<span class="p-dot ${i < filled ? 'filled' : ''}"></span>`;
     }
     dom.brawlDots.innerHTML = html;
-  } else if (state.phase === 'BRAWL_ACT2') {
+  } else if (state.phase === 'BRAWL_ACT2' || (state.phase === 'CUTSCENE' && state.bossActor)) {
     if (state.bossActor) {
       dom.brawlProgress.classList.add('hidden');
       dom.bossHpWrap.classList.remove('hidden');
@@ -2702,7 +2733,7 @@ function updateNpcs(dt, elapsed) {
     const dirToP = dist > 0.05 ? toPlayer.clone().normalize() : new THREE.Vector3(0, 0, -1);
 
     if (state.phase === 'BRAWL_ACT1') {
-      // Classroom NPCs mill about, scatter, or heckle (NO grapple immobilize — teacher moves 100% freely!)
+      // Classroom NPCs mill about, scatter, and shout 60+ unique bratty taunts (NO grapple immobilize!)
       n.aiTimer -= dt;
       const moveSpeed = n.category === 'dino_parent' || n.category === 'bad_student' ? 2.5 : 1.7;
       if (dist > 1.7 && dist < 11) {
@@ -2713,16 +2744,23 @@ function updateNpcs(dt, elapsed) {
         const stride = Math.sin(elapsed * 9 + n.phaseOffset) * 0.55;
         n.char.parts.leftLeg.rotation.x = stride;
         n.char.parts.rightLeg.rotation.x = -stride;
-      } else if (dist <= 1.7 && n.aiTimer <= 0) {
-        // Heckle bubble without ever binding or stopping the teacher!
+      }
+      if (dist <= 6.2 && n.aiTimer <= 0 && (elapsed - lastTauntBubbleTime) > 0.78) {
+        // Non-repeating provocative student / colleague / dinosaur-parent taunts!
+        lastTauntBubbleTime = elapsed;
+        const tauntText = n.category === 'dino_parent'
+          ? pickUniqueLine('brawlDinoTaunt', BRAWL_DINO_TAUNTS)
+          : n.category === 'colleague'
+            ? pickUniqueLine('brawlColleagueTaunt', BRAWL_COLLEAGUE_TAUNTS)
+            : pickUniqueLine('brawlStudentTaunt', BRAWL_STUDENT_TAUNTS);
         spawnBubble(
-          n.category === 'dino_parent' ? '我要投訴日光國小！' : n.category === 'colleague' ? '欸老師別追我啦！' : '哇老師靠好近快跑！',
+          tauntText,
           n.pos.clone().add(new THREE.Vector3(0, n.char.height + 0.2, 0)),
           'angry',
-          1.6,
+          2.2,
           n
         );
-        n.aiTimer = 3.2;
+        n.aiTimer = 3.2 + Math.random() * 2.8;
       }
       // Keep inside classroom bounds
       n.pos.x = Math.max(-6.2, Math.min(6.2, n.pos.x));
@@ -2738,8 +2776,8 @@ function updateNpcs(dt, elapsed) {
           n.aoe.fill.scale.setScalar(Math.max(0.08, prog));
         }
         if (n.aiTimer <= 0) {
-          // Execute red-zone slam / charge!
-          const aoeRadius = n.isBoss ? 3.2 : 2.1;
+          // Execute red-zone slam / charge (50% reduced enemy attack radius!)
+          const aoeRadius = n.isBoss ? BOSS_AOE_RADIUS : ENEMY_AOE_RADIUS;
           if (n.aoe) {
             scene.remove(n.aoe.group);
             n.aoe = null;
@@ -2804,11 +2842,11 @@ function updateNpcs(dt, elapsed) {
             spawnBubble(pType === 'flyer' ? COMBAT_TAUNTS.bossLines[2] : COMBAT_TAUNTS.bossLines[3], n.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), 'boss', 2.2, n);
             n.aiTimer = 2.4;
           } else if (dist < 7.5) {
-            // Red AoE telegraph!
+            // Red AoE telegraph (50% reduced circle size!)
             n.state = 'windup';
             n.aiTimer = n.isBoss ? 1.15 : 1.0;
             n.aoeTarget.copy(state.playerPos).setY(0);
-            n.aoe = createAoERing(n.isBoss ? 3.2 : 2.1);
+            n.aoe = createAoERing(n.isBoss ? BOSS_AOE_RADIUS : ENEMY_AOE_RADIUS);
             n.aoe.group.position.set(n.aoeTarget.x, 0.06, n.aoeTarget.z);
             scene.add(n.aoe.group);
             spawnBubble(n.isBoss ? '限量名牌包橫掃！！' : '1999 衝鋒！！', n.pos.clone().add(new THREE.Vector3(0, n.char.height + 0.2, 0)), 'angry', 1.4, n);
@@ -2919,14 +2957,14 @@ function updateTeacherAvatar(dt, elapsed, isMoving, moveVec) {
   if (hair) hair.rotation.set(0.04, 0, 0);
 
   if (state.dodgeTimer > 0) {
-    // Athletic forward dodge dash!
-    bg.rotation.x = 0.36;
-    if (skirt) skirt.rotation.x = 0.22;
-    if (hair) hair.rotation.x = 0.38;
-    p.leftArm.rotation.set(0.72, 0, -0.32);
-    p.rightArm.rotation.set(0.72, 0, 0.32);
-    p.leftLeg.rotation.set(-0.65, 0, 0);
-    p.rightLeg.rotation.set(0.72, 0, 0);
+    // Agile backward-hop evade pose (往後跳閃避!)
+    bg.rotation.x = -0.24;
+    if (skirt) skirt.rotation.x = -0.22;
+    if (hair) hair.rotation.x = -0.06;
+    p.leftArm.rotation.set(-0.92, 0, -0.42);
+    p.rightArm.rotation.set(-0.92, 0, 0.42);
+    p.leftLeg.rotation.set(-0.72, 0, 0);
+    p.rightLeg.rotation.set(-0.36, 0, 0);
   } else if (state.vaultY > 0.08) {
     // Dynamic desk-hurdle leap!
     bg.rotation.x = 0.16;
@@ -3640,7 +3678,12 @@ window.__FREE_TEACHER__ = {
     cameraMode: isBrawlPhase() ? 'third_person' : 'first_person',
     teacherVisible: teacherAvatar.group.visible,
     playerFacingYaw: Number(state.playerFacingYaw.toFixed(3)),
-    camYaw: Number(state.yaw.toFixed(3))
+    camYaw: Number(state.yaw.toFixed(3)),
+    enemyAoERadius: ENEMY_AOE_RADIUS,
+    bossAoERadius: BOSS_AOE_RADIUS,
+    studentTauntCount: BRAWL_STUDENT_TAUNTS.length,
+    studentApologyCount: COMBAT_TAUNTS.studentHit.length,
+    bossHpWidth: dom.bossHpFill.style.width || ''
   }),
   triggerUltNow: () => {
     if (state.phase === 'DESK' || state.phase === 'VERDICT') enterBrawlMode();

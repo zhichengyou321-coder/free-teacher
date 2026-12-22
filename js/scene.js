@@ -57,7 +57,7 @@ function createTerrazzoTexture(repX = 6, repY = 6) {
   }, repX, repY);
 }
 
-function createChalkboardTexture(classLabel = '五年三班', subjectLabel = '自然科', boardNote = '今日名言：老師腳上有藍白拖，說話請小心。') {
+function createChalkboardTexture(classLabel = '春風班', subjectLabel = '自然科', boardNote = '今日名言：老師腳上有藍白拖，說話請小心。') {
   return makeCanvasTex(1024, 384, (ctx, w, h) => {
     ctx.fillStyle = '#1b4735';
     ctx.fillRect(0, 0, w, h);
@@ -883,7 +883,7 @@ export function createCampusWorld(scene) {
   // Green Exit / Classroom Sign above double doors
   const classSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.5, 0.56, 0.1),
-    new THREE.MeshStandardMaterial({ map: createSignTexture('五年三班・往校門走廊', '#166534', '#fef9c3', '#ca8a04') })
+    new THREE.MeshStandardMaterial({ map: createSignTexture('春風班・往校門走廊', '#166534', '#fef9c3', '#ca8a04') })
   );
   classSign.position.set(0, 3.32, 6.32);
   world.add(classSign);

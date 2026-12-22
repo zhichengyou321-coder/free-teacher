@@ -1446,8 +1446,8 @@ html, body {
   color: #5b3b1e;
 }
 .class-field input {
-  width: 112px;
-  padding: 8px 10px;
+  width: 186px;
+  padding: 8px 12px;
   border: 2px solid #7c4a21;
   border-radius: 6px;
   background: #fffdf7;
@@ -1711,7 +1711,7 @@ body.in-verdict .desk-sub-caption {
 /* ===== Toast ===== */
 #toast {
   position: absolute;
-  top: 52px;
+  top: 10px;
   bottom: auto;
   left: 50%;
   transform: translateX(-50%);

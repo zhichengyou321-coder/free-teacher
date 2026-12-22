@@ -32,7 +32,7 @@
         <div class="hud-btn-row">
           <button id="btn-help" class="hud-chip" type="button">玩法</button>
           <button id="btn-audio" class="hud-chip hud-icon-btn" type="button" aria-pressed="true" title="音效與音樂開關">♪</button>
-          <button id="btn-class-setup" class="hud-chip hud-class-btn" type="button" title="自訂或隨機生成幾年幾班">🏫 <span id="hud-class-label">五年三班</span> ✎</button>
+          <button id="btn-class-setup" class="hud-chip hud-class-btn" type="button" title="自訂或隨機生成班級名稱">🏫 <span id="hud-class-label">春風班</span> ✎</button>
           <select id="subject-filter" class="hud-chip hud-select" title="篩選七大校園主題場景">
             <option value="all">全部主題 (84)</option>
             <option value="science">自然科 (12)</option>
@@ -80,7 +80,7 @@
       </div>
 
       <div id="hud-tr">
-        <div id="act-badge" class="act-pill">第一幕・五年三班</div>
+        <div id="act-badge" class="act-pill">第一幕・春風班</div>
         <button id="btn-dossier" class="dossier-btn" type="button">📁 聯絡簿</button>
       </div>
     </header>
@@ -96,19 +96,14 @@
           <p>想當溫柔天使導師，還是把麻煩精罰跪寫悔過書、踢進生態池，甚至抄起藍白拖親自物理感化——通通由你決定。</p>
           <p class="start-ps-note">※ 紓壓保證：本教室免寫行政報告、絕不戰敗，時間一到下午四點直接帥氣準時下班！</p>
         </div>
-        <p class="class-intro">上課鐘快響了！填寫今天想執教的班級（留白將<b>自動隨機排班</b>）：</p>
+        <p class="class-intro">上課鐘快響了！填寫今天想執教的班級名稱（留白將<b>自動隨機排班</b>）：</p>
         <div class="class-preview-box">
           班牌預覽：<strong id="start-class-preview">留白將自動隨機分班！</strong>
         </div>
         <div class="class-form-row">
           <label class="class-field">
-            <span>年級（可留空）</span>
-            <input id="start-input-grade" type="text" maxlength="4" placeholder="如：五、3" />
-          </label>
-          <span class="class-unit">年</span>
-          <label class="class-field">
-            <span>班級（可留空）</span>
-            <input id="start-input-class" type="text" maxlength="4" placeholder="如：三、忠" />
+            <span>班級名稱（可留空）</span>
+            <input id="start-input-class" type="text" maxlength="8" placeholder="如：春風、希望籽" />
           </label>
           <span class="class-unit">班</span>
         </div>
@@ -124,7 +119,7 @@
       <div class="case-card-header">
         <span id="case-subject-tag" class="subject-tag">自然科</span>
         <span id="case-tag" class="role-tag">調皮學生</span>
-        <span id="case-speaker"><strong class="speaker-name">張阿寶</strong><span class="speaker-meta">五年三班 14 號・自封萬磁王</span></span>
+        <span id="case-speaker"><strong class="speaker-name">張阿寶</strong><span class="speaker-meta">春風班 14 號・自封萬磁王</span></span>
       </div>
       <div id="case-situation">拿立可白把全班課桌畫成環島鐵路</div>
       <div id="case-quote">「老師我這是在幫自然課做生態地圖啦！」</div>
@@ -166,7 +161,7 @@
     <!-- Desk Verdict Panel (Seated Phase: Unified Non-Overlapping Flow!) -->
     <section id="desk-hud">
       <div class="desk-plaque-row">
-        <div id="desk-status-plaque">五年三班・秩序保衛戰</div>
+        <div id="desk-status-plaque">春風班・秩序保衛戰</div>
         <button id="btn-leave-seat" class="leave-seat-btn" type="button" title="跨出講桌，換上藍白拖親自整頓秩序！">
           <span class="leave-ico" aria-hidden="true">
             <svg viewBox="0 0 36 36" width="20" height="20"><g transform="rotate(-20 18 18)"><rect x="10" y="3" width="16" height="30" rx="8" fill="#f8fafc" stroke="#1d4ed8" stroke-width="3"/><path d="M9 13 Q18 7 27 13 L26 21 Q18 16 10 21 Z" fill="#1d4ed8"/><path d="M11 16 Q18 11 25 16" stroke="#f8fafc" stroke-width="2.2" fill="none"/></g></svg>
@@ -275,7 +270,7 @@
           <div id="dossier-surname" class="surname-stamp">張</div>
           <div>
             <div id="dossier-name" class="dossier-fullname">張阿寶</div>
-            <div id="dossier-role" class="dossier-subrole">五年三班 14 號・自封萬磁王</div>
+            <div id="dossier-role" class="dossier-subrole">春風班 14 號・自封萬磁王</div>
           </div>
         </div>
         <dl class="dossier-grid">
@@ -297,19 +292,14 @@
     <div id="class-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="class-modal-title">
       <div class="modal-paper class-paper">
         <h3 id="class-modal-title" class="paper-title">日光國民小學・班級設定</h3>
-        <p class="class-intro">可自由輸入您想擔任的年級與班級，或點擊按鈕由系統自動隨機生成！</p>
+        <p class="class-intro">可自由輸入您想擔任的班級名稱（如四季家族「春風」、小種子家族「希望籽」），或由系統自動隨機生成！</p>
         <div class="class-preview-box">
-          目前班牌：<strong id="class-preview">日光國民小學・五年三班</strong>
+          目前班牌：<strong id="class-preview">日光國民小學・春風班</strong>
         </div>
         <div class="class-form-row">
           <label class="class-field">
-            <span>年級（如：五、3）</span>
-            <input id="input-grade" type="text" maxlength="4" placeholder="例如：五 或 3" />
-          </label>
-          <span class="class-unit">年</span>
-          <label class="class-field">
-            <span>班級（如：三、忠、8）</span>
-            <input id="input-class" type="text" maxlength="4" placeholder="例如：三 或 忠" />
+            <span>班級名稱（如：春風、希望籽）</span>
+            <input id="input-class" type="text" maxlength="8" placeholder="例如：春風、希望籽" />
           </label>
           <span class="class-unit">班</span>
         </div>
@@ -396,7 +386,7 @@
           </div>
           <div class="result-card-foot">
             <span id="result-good-rate">好處置 0/0 件</span>
-            <span id="result-school-foot">日光國民小學・五年三班導師室</span>
+            <span id="result-school-foot">日光國民小學・春風班導師室</span>
           </div>
         </article>
       </div>

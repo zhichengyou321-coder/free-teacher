@@ -28,30 +28,28 @@ const ACT1_TIME = 65;     // Seconds until 4:00 PM clock-out in Act 1
 const ACT2_BONUS_TIME = 55;
 const VERDICT_AUTO_NEXT = 7.0;
 const SCHOOL_NAME = '日光國民小學';
-const CLASS_STORAGE_KEY = 'free_teacher_sunlight_class_v1';
+const CLASS_STORAGE_KEY = 'free_teacher_sunlight_class_v2';
 
-const NUM_TO_ZH = {
-  '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六',
-  '7': '七', '8': '八', '9': '九', '10': '十', '11': '十一', '12': '十二'
-};
-const RANDOM_GRADES = ['一', '二', '三', '四', '五', '六'];
-const RANDOM_CLASSES = ['一', '二', '三', '四', '五', '六', '七', '八', '忠', '孝', '仁', '愛', '甲', '乙'];
+// 特色家族主題班名池（四季家族、小種子家族、晨光自然家族）
+const RANDOM_CLASS_NAMES = [
+  // 四季家族
+  '春風', '夏陽', '秋楓', '冬陽', '暖風', '微雨',
+  // 小種子家族
+  '希望籽', '向陽籽', '夢想籽', '小幼苗', '蒲公英', '綠芽',
+  // 晨光自然家族
+  '晨光', '星辰', '彩虹', '雲朵', '向日葵', '小溪', '森林', '蝴蝶'
+];
 
-function generateRandomClassParts() {
-  const grade = RANDOM_GRADES[Math.floor(Math.random() * RANDOM_GRADES.length)];
-  const cls = RANDOM_CLASSES[Math.floor(Math.random() * RANDOM_CLASSES.length)];
-  return { grade, cls, label: `${grade}年${cls}班` };
+function generateRandomClassName(excludeName = '') {
+  const pool = RANDOM_CLASS_NAMES.filter(n => n !== excludeName);
+  const name = pool[Math.floor(Math.random() * pool.length)] || '春風';
+  return { name, label: `${name}班` };
 }
 
-function normalizeClassParts(gradeRaw, classRaw) {
-  let g = String(gradeRaw || '').trim().replace(/年$/u, '');
-  let c = String(classRaw || '').trim().replace(/班$/u, '');
-  const rnd = generateRandomClassParts();
-  if (!g) g = rnd.grade;
-  if (!c) c = rnd.cls;
-  if (NUM_TO_ZH[g]) g = NUM_TO_ZH[g];
-  if (NUM_TO_ZH[c]) c = NUM_TO_ZH[c];
-  return { grade: g, cls: c, label: `${g}年${c}班` };
+function normalizeClassName(raw) {
+  const cleaned = String(raw || '').trim().replace(/班+$/u, '');
+  if (!cleaned) return generateRandomClassName();
+  return { name: cleaned, label: `${cleaned}班` };
 }
 
 function loadInitialClass() {
@@ -59,12 +57,12 @@ function loadInitialClass() {
     const saved = localStorage.getItem(CLASS_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && parsed.grade && parsed.cls) {
-        return normalizeClassParts(parsed.grade, parsed.cls);
+      if (parsed && parsed.name) {
+        return normalizeClassName(parsed.name);
       }
     }
   } catch { /* ignore storage errors */ }
-  return generateRandomClassParts();
+  return generateRandomClassName();
 }
 
 // ===== DOM References =====
@@ -140,7 +138,6 @@ const dom = {
   hintBrawlItems: Array.from(document.querySelectorAll('.hint-brawl')),
   startOverlay: $('start-overlay'),
   startClassPreview: $('start-class-preview'),
-  startInputGrade: $('start-input-grade'),
   startInputClass: $('start-input-class'),
   btnStartRandom: $('btn-start-random'),
   btnStartGame: $('btn-start-game'),
@@ -148,7 +145,6 @@ const dom = {
   btnCloseDossier: $('btn-close-dossier'),
   classModal: $('class-modal'),
   classPreview: $('class-preview'),
-  inputGrade: $('input-grade'),
   inputClass: $('input-class'),
   btnRandomClass: $('btn-random-class'),
   btnApplyClass: $('btn-apply-class'),
@@ -226,8 +222,7 @@ const initialClass = loadInitialClass();
 const state = {
   phase: 'START', // 'START' | 'DESK' | 'VERDICT' | 'LUNGE' | 'BRAWL_ACT1' | 'BRAWL_ACT2' | 'CUTSCENE' | 'RESULT'
   act: 1,
-  classGrade: initialClass.grade,
-  classNum: initialClass.cls,
+  className: initialClass.name,
   classLabel: initialClass.label,
   subjectFilter: 'all',
   caseQueue: [],
@@ -538,13 +533,12 @@ function renderSpeakerHeader(c) {
   return formattedRole;
 }
 
-function applyClassParts(parts, persist = true) {
-  state.classGrade = parts.grade;
-  state.classNum = parts.cls;
-  state.classLabel = parts.label;
+function applyClassName(clsObj, persist = true) {
+  state.className = clsObj.name;
+  state.classLabel = clsObj.label;
   if (persist) {
     try {
-      localStorage.setItem(CLASS_STORAGE_KEY, JSON.stringify({ grade: parts.grade, cls: parts.cls }));
+      localStorage.setItem(CLASS_STORAGE_KEY, JSON.stringify({ name: clsObj.name }));
     } catch { /* ignore */ }
   }
 
@@ -2338,7 +2332,6 @@ function showPreGameClassPrompt() {
   dom.deskHud.classList.add('hidden');
   dom.btnLeaveSeat.classList.add('hidden');
   dom.controlsLayer.classList.add('hidden');
-  dom.startInputGrade.value = '';
   dom.startInputClass.value = '';
   dom.startClassPreview.textContent = '留白將自動隨機分班！';
   dom.startOverlay.classList.remove('hidden');
@@ -2346,10 +2339,9 @@ function showPreGameClassPrompt() {
 
 function startFromPreGame() {
   audio.ensureContext();
-  const gRaw = dom.startInputGrade.value.trim();
   const cRaw = dom.startInputClass.value.trim();
-  const parts = (!gRaw && !cRaw) ? generateRandomClassParts() : normalizeClassParts(gRaw, cRaw);
-  applyClassParts(parts, true);
+  const clsObj = !cRaw ? generateRandomClassName() : normalizeClassName(cRaw);
+  applyClassName(clsObj, true);
 
   dom.startOverlay.classList.add('hidden');
   state.phase = 'DESK';
@@ -2360,7 +2352,7 @@ function startFromPreGame() {
   loadCurrentCase();
   audio.playSchoolBell(false);
   audio.setBgmMode('desk');
-  showToast(`🔔 上課鐘響！歡迎來到 ${SCHOOL_NAME}・${parts.label}！`);
+  showToast(`🔔 上課鐘響！歡迎來到 ${SCHOOL_NAME}・${clsObj.label}！`);
 }
 
 // ===== Physics, Movement & AI Update Loop =====
@@ -2968,59 +2960,53 @@ dom.btnLeaveSeat.addEventListener('click', () => enterBrawlMode());
 
 // Pre-Game Class Registration Form (Blank = Auto-Generate!)
 function updateStartPreview() {
-  const gRaw = dom.startInputGrade.value.trim();
-  const cRaw = dom.startInputClass.value.trim();
-  if (!gRaw && !cRaw) {
+  const cRaw = dom.startInputClass.value.trim().replace(/班+$/u, '');
+  if (!cRaw) {
     dom.startClassPreview.textContent = '留白將自動隨機分班！';
     return;
   }
-  const gShow = gRaw ? (NUM_TO_ZH[gRaw.replace(/年$/u, '')] || gRaw.replace(/年$/u, '')) : '隨機';
-  const cShow = cRaw ? (NUM_TO_ZH[cRaw.replace(/班$/u, '')] || cRaw.replace(/班$/u, '')) : '隨機';
-  dom.startClassPreview.textContent = `${SCHOOL_NAME}・${gShow}年${cShow}班`;
+  dom.startClassPreview.textContent = `${SCHOOL_NAME}・${cRaw}班`;
 }
-dom.startInputGrade.addEventListener('input', updateStartPreview);
 dom.startInputClass.addEventListener('input', updateStartPreview);
-dom.startInputGrade.addEventListener('keydown', e => { if (e.key === 'Enter') startFromPreGame(); });
 dom.startInputClass.addEventListener('keydown', e => { if (e.key === 'Enter') startFromPreGame(); });
 dom.btnStartRandom.addEventListener('click', () => {
   audio.ensureContext();
   audio.playGrillPop();
-  const rnd = generateRandomClassParts();
-  dom.startInputGrade.value = rnd.grade;
-  dom.startInputClass.value = rnd.cls;
+  const rnd = generateRandomClassName(dom.startInputClass.value.trim().replace(/班+$/u, ''));
+  dom.startInputClass.value = rnd.name;
   dom.startClassPreview.textContent = `${SCHOOL_NAME}・${rnd.label}`;
 });
 dom.btnStartGame.addEventListener('click', startFromPreGame);
 
 // Class Setup Modal (Custom Input OR Auto-Random Generator!)
 function updateClassPreview() {
-  const parts = normalizeClassParts(dom.inputGrade.value, dom.inputClass.value);
-  dom.classPreview.textContent = `${SCHOOL_NAME}・${parts.label}`;
+  const cRaw = dom.inputClass.value.trim().replace(/班+$/u, '');
+  if (!cRaw) {
+    dom.classPreview.textContent = '留白將自動隨機分班！';
+    return;
+  }
+  dom.classPreview.textContent = `${SCHOOL_NAME}・${cRaw}班`;
 }
 
 dom.btnClassSetup.addEventListener('click', () => {
   audio.ensureContext();
-  dom.inputGrade.value = state.classGrade;
-  dom.inputClass.value = state.classNum;
+  dom.inputClass.value = state.className;
   dom.classPreview.textContent = `${SCHOOL_NAME}・${state.classLabel}`;
   dom.classModal.classList.remove('hidden');
 });
-dom.inputGrade.addEventListener('input', updateClassPreview);
 dom.inputClass.addEventListener('input', updateClassPreview);
 dom.btnRandomClass.addEventListener('click', () => {
   audio.playGrillPop();
-  const rnd = generateRandomClassParts();
-  dom.inputGrade.value = rnd.grade;
-  dom.inputClass.value = rnd.cls;
+  const rnd = generateRandomClassName(dom.inputClass.value.trim().replace(/班+$/u, ''));
+  dom.inputClass.value = rnd.name;
   dom.classPreview.textContent = `${SCHOOL_NAME}・${rnd.label}`;
 });
-dom.inputGrade.addEventListener('keydown', e => { if (e.key === 'Enter') dom.btnApplyClass.click(); });
 dom.inputClass.addEventListener('keydown', e => { if (e.key === 'Enter') dom.btnApplyClass.click(); });
 dom.btnApplyClass.addEventListener('click', () => {
-  const parts = normalizeClassParts(dom.inputGrade.value, dom.inputClass.value);
-  applyClassParts(parts, true);
+  const clsObj = normalizeClassName(dom.inputClass.value);
+  applyClassName(clsObj, true);
   dom.classModal.classList.add('hidden');
-  showToast(`已切換至 ${SCHOOL_NAME}・${parts.label}！`);
+  showToast(`已切換至 ${SCHOOL_NAME}・${clsObj.label}！`);
 });
 dom.btnCloseClass.addEventListener('click', () => dom.classModal.classList.add('hidden'));
 

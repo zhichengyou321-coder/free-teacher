@@ -84,6 +84,11 @@ Assert-Spec "封面改名為『老師說了算』、移除條列規格標籤，�
   $html.Contains('>老師說了算</h1>') -and $html.Contains('start-story-note') -and $html.Contains('紓壓') -and
   -not $html.Contains('start-feature-pills') -and -not $html.Contains('84 種七大主題事件')
 )
+Assert-Spec "班級改採特色『XX班』命名（含春風／希望籽等家族班名），不再使用幾年幾班" (
+  $game.Contains('春風') -and $game.Contains('希望籽') -and
+  -not $html.Contains('start-input-grade') -and -not $html.Contains('input-grade') -and
+  -not $html.Contains('幾年幾班') -and -not $html.Contains('五年三班') -and -not $scene.Contains('五年三班')
+)
 Assert-Spec "已改為『親自物理感化！』且無舊文案" (
   $html.Contains('親自物理感化！') -and -not $html.Contains('親自感化！') -and -not $html.Contains('敲擊講桌木牌裁決')
 )

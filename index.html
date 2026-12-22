@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>隨心所欲的小學老師｜日光國民小學 3D 懷舊校園</title>
+  <meta name="description" content="台灣懷舊 3D 校園紓壓惡搞網頁遊戲！日光國民小學 84 種七大主題突發事件、天使／調皮／惡劣三級學生與恐龍家長，自由裁決或離開講桌抄藍白拖親自物理感化，下午四點準時下班！" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="隨心所欲的小學老師｜日光國民小學 3D 懷舊校園" />
+  <meta property="og:description" content="84 種七大主題校園爆笑突發事件！自由下課、罰跪寫悔過書、踢生態池、搧耳光、強制退學，或直接離開講桌抄藍白拖親自物理感化，四點準時下班！" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Screen VFX Layer -->
+    <div id="screen-fx" aria-hidden="true">
+      <div id="fx-flash"></div>
+      <div id="fx-sunset"></div>
+      <div id="fx-ult-vignette"></div>
+      <div id="fx-stamp"></div>
+    </div>
+
+    <!-- 3D-Projected Floating Comic Speech Bubbles -->
+    <div id="speech-layer" aria-hidden="true"></div>
+
+    <!-- Top HUD -->
+    <header id="hud-top">
+      <div id="hud-tl">
+        <div class="hud-btn-row">
+          <button id="btn-help" class="hud-chip" type="button">玩法</button>
+          <button id="btn-audio" class="hud-chip hud-icon-btn" type="button" aria-pressed="true" title="音效與音樂開關">♪</button>
+          <button id="btn-class-setup" class="hud-chip hud-class-btn" type="button" title="自訂或隨機生成幾年幾班">🏫 <span id="hud-class-label">五年三班</span> ✎</button>
+          <select id="subject-filter" class="hud-chip hud-select" title="篩選七大校園主題場景">
+            <option value="all">全部主題 (84)</option>
+            <option value="science">自然科 (12)</option>
+            <option value="social">社會科 (12)</option>
+            <option value="music">音樂科 (12)</option>
+            <option value="chinese">國文科 (12)</option>
+            <option value="pe">體育科 (12)</option>
+            <option value="guard">上學導護 (12)</option>
+            <option value="lunch">午餐時間 (12)</option>
+          </select>
+        </div>
+        <div id="complaint-wrap" class="meter-box">
+          <div class="meter-label-row">
+            <span>怨氣／投訴</span>
+            <span id="complaint-pct">0%</span>
+          </div>
+          <div id="complaint-bar"><div id="complaint-fill"></div></div>
+        </div>
+        <button id="btn-gate-rush" class="gate-rush-btn hidden" type="button">🚪 衝去校門口！</button>
+      </div>
+
+      <div id="hud-tc">
+        <div id="desk-counter" class="counter-pill">
+          已處理 <strong id="handled-count">0</strong> 件
+        </div>
+
+        <div id="brawl-header" class="hidden">
+          <div class="brawl-top-row">
+            <span class="counter-pill">已教訓 <strong id="ko-count">0</strong> 人</span>
+          </div>
+          <div id="brawl-timer-wrap">
+            <span class="timer-sub">距離下班</span>
+            <span id="brawl-timer">65</span>
+          </div>
+          <div id="brawl-progress">
+            <span id="brawl-progress-label">校門騷動</span>
+            <div id="brawl-dots"></div>
+          </div>
+          <div id="boss-hp-wrap" class="hidden">
+            <div id="boss-name">終極恐龍家長會長</div>
+            <div id="boss-hp-bar"><div id="boss-hp-fill"></div></div>
+          </div>
+          <div id="brawl-hint">點擊角色或按空白鍵揮藍白拖！</div>
+        </div>
+      </div>
+
+      <div id="hud-tr">
+        <div id="act-badge" class="act-pill">第一幕・五年三班</div>
+        <button id="btn-dossier" class="dossier-btn" type="button">📁 聯絡簿</button>
+      </div>
+    </header>
+
+    <!-- Pre-Game Class Registration Overlay (遊戲開始前填寫班級，空白則自動生成) -->
+    <section id="start-overlay" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="modal-paper start-paper">
+        <div class="start-school-badge">🏫 台灣懷舊 3D 校園紓壓模擬</div>
+        <h1 id="start-title" class="paper-title start-main-title">日光國民小學・導師報到處</h1>
+        <div class="start-feature-pills">
+          <span>84 種七大主題事件</span>
+          <span>天使／調皮／惡劣分級</span>
+          <span>四點準時下班</span>
+        </div>
+        <p class="class-intro">上課鐘快響了！請填寫您今天要執教的班級，<br>若直接留白，校務系統將為您<b>自動隨機排班</b>。</p>
+        <div class="class-preview-box">
+          班牌預覽：<strong id="start-class-preview">留白將自動隨機分班！</strong>
+        </div>
+        <div class="class-form-row">
+          <label class="class-field">
+            <span>年級（可留空）</span>
+            <input id="start-input-grade" type="text" maxlength="4" placeholder="如：五、3" />
+          </label>
+          <span class="class-unit">年</span>
+          <label class="class-field">
+            <span>班級（可留空）</span>
+            <input id="start-input-class" type="text" maxlength="4" placeholder="如：三、忠" />
+          </label>
+          <span class="class-unit">班</span>
+        </div>
+        <div class="class-modal-actions">
+          <button id="btn-start-random" class="res-btn res-btn-gold" type="button">🎲 先抽一個班</button>
+          <button id="btn-start-game" class="btn-wood-primary start-go-btn" type="button">🔔 鐘響上課・進入教室！</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Classroom Case Dialogue Box (Desk Phase) -->
+    <section id="case-card" aria-live="polite">
+      <div class="case-card-header">
+        <span id="case-subject-tag" class="subject-tag">自然科</span>
+        <span id="case-tag" class="role-tag">調皮學生</span>
+        <span id="case-speaker"><strong class="speaker-name">張阿寶</strong><span class="speaker-meta">五年三班 14 號・自封萬磁王</span></span>
+      </div>
+      <div id="case-situation">拿立可白把全班課桌畫成環島鐵路</div>
+      <div id="case-quote">「老師我這是在幫自然課做生態地圖啦！」</div>
+      <div id="case-teacher-reply" class="hidden"></div>
+      <div class="case-card-actions">
+        <button id="btn-grill" class="grill-btn" type="button">🗣️ 追問／反嗆 <span id="grill-count">(0/2)</span></button>
+        <button id="btn-dossier-inline" class="mini-doc-btn" type="button">📁 聯絡簿</button>
+      </div>
+    </section>
+
+    <!-- Newspaper / Campus Extra Overlay -->
+    <section id="news-overlay" class="hidden" aria-live="polite">
+      <div class="news-paper">
+        <div class="news-head-row">
+          <span class="news-badge">校園快報</span>
+          <h2 id="news-headline">老師將張阿寶踢進生態池！</h2>
+        </div>
+        <p id="news-subquote">張阿寶：「老師我鞋子裡有蝌蚪啦！」</p>
+        <div id="news-meta">全國老師統計 (184,290 位) ・ 校規參考：罰跪寫悔過書</div>
+        <div id="news-chart"></div>
+        <div class="news-footer">
+          <div class="news-progress-track"><div id="news-timer-fill"></div></div>
+          <button id="btn-next-case" class="next-case-btn" type="button">下一件突發狀況 ▸</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Podium Lunge QTE Banner -->
+    <button id="lunge-banner" class="alert-banner hidden" type="button">
+      ⚠️ 對方氣炸衝上講台搶聯絡簿！點擊或按 [空白鍵] 一腳踹回去！
+    </button>
+
+    <!-- Act / Cutscene Transition Banner -->
+    <div id="act-banner" class="hidden" aria-live="assertive">
+      <div id="act-banner-sub">第一幕結束</div>
+      <div id="act-banner-title">教室門被撞開了！衝去校門口！</div>
+    </div>
+
+    <!-- Desk Verdict Panel (Seated Phase: Unified Non-Overlapping Flow!) -->
+    <section id="desk-hud">
+      <div class="desk-plaque-row">
+        <div id="desk-status-plaque">五年三班・秩序保衛戰</div>
+        <button id="btn-leave-seat" class="leave-seat-btn" type="button" title="跨出講桌，換上藍白拖親自整頓秩序！">
+          <span class="leave-ico" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="20" height="20"><g transform="rotate(-20 18 18)"><rect x="10" y="3" width="16" height="30" rx="8" fill="#f8fafc" stroke="#1d4ed8" stroke-width="3"/><path d="M9 13 Q18 7 27 13 L26 21 Q18 16 10 21 Z" fill="#1d4ed8"/><path d="M11 16 Q18 11 25 16" stroke="#f8fafc" stroke-width="2.2" fill="none"/></g></svg>
+          </span>
+          <span class="leave-txt">離開講桌開打</span>
+        </button>
+        <button id="btn-adjourn" class="adjourn-plaque" type="button" title="和平結束並查看老師考績單 (C)">放學結算</button>
+      </div>
+      <div id="verdict-blocks">
+        <button class="verdict-btn v-free" data-verdict="free" type="button">
+          <span class="v-key">1</span>
+          <span class="v-label">自由下課</span>
+        </button>
+        <button class="verdict-btn v-erase" data-verdict="erase" type="button">
+          <span class="v-key">2</span>
+          <span class="v-label">罰跪寫悔過書</span>
+        </button>
+        <button class="verdict-btn v-pond" data-verdict="pond" type="button">
+          <span class="v-key">3</span>
+          <span class="v-label">踢到生態池裡</span>
+        </button>
+        <button class="verdict-btn v-slap" data-verdict="slap" type="button">
+          <span class="v-key">4</span>
+          <span class="v-label">搧耳光</span>
+        </button>
+        <button class="verdict-btn v-expel" data-verdict="expel" type="button">
+          <span class="v-key">5</span>
+          <span class="v-label">強制退學</span>
+        </button>
+      </div>
+      <div class="desk-sub-caption">拍講桌整頓班風：先禮後兵開出愛的教育處方，忍無可忍就點【離開講桌開打】親自物理感化！</div>
+    </section>
+
+    <!-- Brawl Controls Layer (Hidden until 離開講桌開打 is clicked!) -->
+    <div id="controls-layer" class="hidden">
+      <div id="joystick-zone">
+        <div id="joystick-base">
+          <div id="joystick-knob">✥</div>
+        </div>
+      </div>
+
+      <div id="combat-buttons">
+        <button id="btn-ult" class="action-circle btn-ult locked" type="button" title="擊倒 3 人解鎖老師大招 (R)">
+          <span class="act-ico">⚡</span>
+          <span id="btn-ult-label" class="act-txt">還差3人</span>
+          <span class="act-key">R</span>
+        </button>
+
+        <div class="action-mid-row">
+          <button id="btn-throw" class="action-circle btn-throw" type="button" title="丟出藍白拖，擊中後自動回手 (E)">
+            <span class="act-ico slipper-svg-ico" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="24" height="24"><g transform="rotate(-32 18 18)"><rect x="10" y="4" width="16" height="28" rx="8" fill="#f8fafc" stroke="#1864ab" stroke-width="3"/><path d="M9 14 Q18 8 27 14 L26 21 Q18 16 10 21 Z" fill="#1864ab"/><path d="M11 16 Q18 12 25 16" stroke="#f8fafc" stroke-width="2" fill="none"/></g><path d="M4 10 Q14 2 24 6" stroke="#bae6fd" stroke-width="2.2" stroke-dasharray="3 2" fill="none"/></svg>
+            </span>
+            <span id="btn-throw-label" class="act-txt">丟拖鞋</span>
+            <span class="act-key">E</span>
+            <span class="cd-mask"></span>
+          </button>
+
+          <button id="btn-kick" class="action-circle btn-kick" type="button" title="第一人稱猛踹，超高擊退並可破防 (F / 右鍵)">
+            <span class="act-ico">🦶</span>
+            <span class="act-txt">用腳踹</span>
+            <span class="act-key">F</span>
+            <span class="cd-mask"></span>
+          </button>
+        </div>
+
+        <div class="action-bot-row">
+          <button id="btn-dodge" class="action-circle btn-dodge" type="button" title="迅速閃避紅圈攻擊 (Q)">
+            <span class="act-ico">💨</span>
+            <span class="act-txt">閃避</span>
+            <span class="act-key">Q</span>
+            <span class="cd-mask"></span>
+          </button>
+
+          <button id="btn-slap" class="action-circle btn-slap" type="button" title="自動衝向最近對手揮藍白拖三連擊 (空白鍵)">
+            <span class="act-ico slipper-svg-ico" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="30" height="30"><g transform="rotate(-18 18 18)"><rect x="10" y="3" width="16" height="30" rx="8" fill="#f8fafc" stroke="#1d4ed8" stroke-width="3"/><path d="M9 13 Q18 7 27 13 L26 21 Q18 16 10 21 Z" fill="#1d4ed8"/><path d="M11 16 Q18 11 25 16" stroke="#f8fafc" stroke-width="2.2" fill="none"/></g></svg>
+            </span>
+            <span class="act-txt">揮拖鞋</span>
+            <span class="act-key">Space</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop Keybind Bar (Contextual: Desk vs Brawl) -->
+    <footer id="desktop-hints">
+      <span class="hint-desk"><b>1~5</b>：維持教室秩序處置</span>
+      <span class="hint-desk"><b>點擊【離開講桌開打】或角色</b>：起立抄藍白拖親自物理感化</span>
+      <span class="hint-desk"><b>拖曳/←→</b>：巡視全班</span>
+      <span class="hint-desk"><b>C</b>：放學結算</span>
+      <span class="hint-brawl hidden"><b>WASD</b>：移動(跑可跨桌)</span>
+      <span class="hint-brawl hidden"><b>拖曳/←→</b>：轉視角</span>
+      <span class="hint-brawl hidden"><b>空白鍵</b>：揮拖鞋</span>
+      <span class="hint-brawl hidden"><b>E</b>：丟拖鞋(自動回手)</span>
+      <span class="hint-brawl hidden"><b>F/右鍵</b>：用腳踹</span>
+      <span class="hint-brawl hidden"><b>Q</b>：閃避</span>
+      <span class="hint-brawl hidden"><b>R</b>：老師大招</span>
+    </footer>
+
+    <!-- Dossier Modal (聯絡簿) -->
+    <div id="dossier-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dossier-title">
+      <div class="modal-paper dossier-paper">
+        <h3 id="dossier-title" class="paper-title">家庭聯絡簿・突發紀錄卡</h3>
+        <div class="dossier-head">
+          <div id="dossier-surname" class="surname-stamp">張</div>
+          <div>
+            <div id="dossier-name" class="dossier-fullname">張阿寶</div>
+            <div id="dossier-role" class="dossier-subrole">五年三班 14 號・自封萬磁王</div>
+          </div>
+        </div>
+        <dl class="dossier-grid">
+          <dt>突發狀況</dt><dd id="dossier-crime"></dd>
+          <dt>事發經過</dt><dd id="dossier-details"></dd>
+          <dt>災情損害</dt><dd id="dossier-damage"></dd>
+          <dt>前科紀錄</dt><dd id="dossier-priors"></dd>
+          <dt>白目狡辯</dt><dd id="dossier-attitude"></dd>
+          <dt>現場爆料</dt><dd id="dossier-witness"></dd>
+          <dt>校規行情</dt><dd id="dossier-precedent"></dd>
+        </dl>
+        <div class="modal-footer">
+          <button id="btn-close-dossier" class="btn-wood-primary" type="button">關 閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Class Setup Modal (日光國民小學・班級設定) -->
+    <div id="class-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="class-modal-title">
+      <div class="modal-paper class-paper">
+        <h3 id="class-modal-title" class="paper-title">日光國民小學・班級設定</h3>
+        <p class="class-intro">可自由輸入您想擔任的年級與班級，或點擊按鈕由系統自動隨機生成！</p>
+        <div class="class-preview-box">
+          目前班牌：<strong id="class-preview">日光國民小學・五年三班</strong>
+        </div>
+        <div class="class-form-row">
+          <label class="class-field">
+            <span>年級（如：五、3）</span>
+            <input id="input-grade" type="text" maxlength="4" placeholder="例如：五 或 3" />
+          </label>
+          <span class="class-unit">年</span>
+          <label class="class-field">
+            <span>班級（如：三、忠、8）</span>
+            <input id="input-class" type="text" maxlength="4" placeholder="例如：三 或 忠" />
+          </label>
+          <span class="class-unit">班</span>
+        </div>
+        <div class="class-modal-actions">
+          <button id="btn-random-class" class="res-btn res-btn-gold" type="button">🎲 自動隨機生成</button>
+          <button id="btn-apply-class" class="btn-wood-primary" type="button">✅ 套用班級</button>
+          <button id="btn-close-class" class="res-btn res-btn-light" type="button">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help & Volume Modal -->
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-paper help-paper">
+        <h3 id="help-title" class="paper-title">日光國民小學・隨心所欲的老師</h3>
+        <ul class="help-list">
+          <li><b>84 種七大主題突發狀況</b>：涵蓋自然科、社會科、音樂科、國文科、體育科、上學導護、午餐時間（每主題 12 種），學生分為<b>天使、調皮、惡劣</b>三級，另有白目同事與恐龍家長！</li>
+          <li><b>講桌處置</b>：看白目對話、按「追問／反嗆」套出離譜藉口，或翻開「聯絡簿」查前科。按 <code>1~5</code> 整頓教室秩序。</li>
+          <li><b>離開講桌開打・全程自由移動</b>：點擊講桌上方「離開講桌開打」（或按 <code>WASD</code>／直接點擊角色）才會切換成藍白拖戰鬥介面，跑起來自動跳過課桌，絕不會被綁住動彈不得！</li>
+          <li><b>藍白拖三招全開＋大招</b>：<code>空白鍵</code> 揮拖鞋三連擊、<code>E</code> 丟拖鞋（自動回手）、<code>F</code>/右鍵用腳踹（超大擊退＋破盾，還能踹進生態池！）；每教訓 <b>3 人</b>按 <code>R</code> 發動「黃金藍白拖風暴」！</li>
+          <li><b>校門口決戰＆四點準時下班</b>：教室鬧大衝去校門口迎戰恐龍家長軍團與會長 Boss（飛來的 1999 投訴單可打回去！）。老師絕不戰敗，時間到下午 4:00 放學鐘一響直接帥氣「四點準時下班」！</li>
+        </ul>
+        <p class="help-disclaimer">※ 本遊戲純屬漫畫世界的懷舊校園惡搞紓壓，請勿在真實教室亂丟藍白拖</p>
+        <div class="audio-sliders">
+          <label class="slider-row">
+            <span>音效</span>
+            <input id="slider-sfx" type="range" min="0" max="100" value="80" />
+          </label>
+          <label class="slider-row">
+            <span>音樂</span>
+            <input id="slider-bgm" type="range" min="0" max="100" value="55" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-close-help" class="btn-wood-primary" type="button">關 閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result / Shareable Teacher Card Modal -->
+    <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-card-title">
+      <div class="result-shell">
+        <div class="result-actions-bar">
+          <button id="btn-share" class="res-btn res-btn-light" type="button">📋 複製戰績分享</button>
+          <button id="btn-restart" class="res-btn res-btn-wood" type="button">🏫 隔天上班</button>
+        </div>
+
+        <article id="result-card" class="result-card">
+          <div id="result-card-title" class="result-card-banner">老師想怎麼管就怎麼管的遊戲・教師考績單</div>
+          <div class="result-card-body">
+            <div class="result-left">
+              <div class="result-snap-frame">
+                <img id="result-snapshot" alt="結算畫面截圖" />
+                <div id="result-news-strip" class="result-mini-news"></div>
+                <div id="result-strict-overlay" class="result-strict-box">
+                  <div id="result-strict-label">比全國 62% 的老師更嚴格</div>
+                  <div class="strict-track">
+                    <span>佛系</span>
+                    <div class="strict-bar"><div id="result-strict-pin"></div></div>
+                    <span>鐵血</span>
+                  </div>
+                </div>
+                <div id="result-banner-tag" class="result-snap-tag">放學結算</div>
+              </div>
+            </div>
+
+            <div class="result-right">
+              <div id="result-title" class="result-epithet">藍白拖戰神</div>
+              <div id="result-subtitle" class="result-subnote">下午 4:00 四點準時下班・65.0 秒</div>
+
+              <div class="result-stat-boxes">
+                <div class="stat-dark-box">
+                  <span class="stat-k">已處理</span>
+                  <strong id="res-handled" class="stat-v">0</strong>
+                </div>
+                <div class="stat-dark-box">
+                  <span class="stat-k">已教訓</span>
+                  <strong id="res-ko" class="stat-v">0</strong>
+                </div>
+              </div>
+
+              <div id="result-breakdown" class="result-breakdown"></div>
+            </div>
+          </div>
+          <div class="result-card-foot">
+            <span id="result-good-rate">好處置 0/0 件</span>
+            <span id="result-school-foot">日光國民小學・五年三班導師室</span>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>

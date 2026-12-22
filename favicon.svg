@@ -2,8 +2,8 @@
   <rect width="64" height="64" rx="14" fill="#1f4b39"/>
   <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#eab308" stroke-width="3"/>
   <g transform="rotate(-22 32 32)">
-    <rect x="20" y="9" width="24" height="46" rx="12" fill="#f8fafc" stroke="#1864ab" stroke-width="4"/>
-    <path d="M18 24 Q32 14 46 24 L45 36 Q32 28 19 36 Z" fill="#1864ab"/>
-    <path d="M21 29 Q32 21 43 29" stroke="#f8fafc" stroke-width="3" fill="none"/>
+    <rect x="20" y="9" width="24" height="46" rx="12" fill="#fbcfe8" stroke="#db2777" stroke-width="4"/>
+    <path d="M18 24 Q32 14 46 24 L45 36 Q32 28 19 36 Z" fill="#ec4899"/>
+    <path d="M21 29 Q32 21 43 29" stroke="#fce7f3" stroke-width="3" fill="none"/>
   </g>
 </svg>

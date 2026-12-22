@@ -1,10 +1,10 @@
 // 日光國民小學 84 種突發情境總匯（七大主題 × 各 12 件 = 84 件）
 // 學生依嚴重程度分為：天使學生 (angel)、調皮學生 (naughty)、惡劣學生 (bad_student)
 // 另有白目同事 (colleague)、恐龍家長 (dino_parent)
-import { CASES_PART_1 } from './cases_part1.js?v=1.4';
-import { CASES_PART_2 } from './cases_part2.js?v=1.4';
-import { CASES_PART_3 } from './cases_part3.js?v=1.4';
-import { CASES_PART_4 } from './cases_part4.js?v=1.4';
+import { CASES_PART_1 } from './cases_part1.js?v=1.5';
+import { CASES_PART_2 } from './cases_part2.js?v=1.5';
+import { CASES_PART_3 } from './cases_part3.js?v=1.5';
+import { CASES_PART_4 } from './cases_part4.js?v=1.5';
 
 export const VERDICT_KEYS = ['free', 'erase', 'pond', 'slap', 'expel'];
 
@@ -46,7 +46,7 @@ export const CLASSROOM_CASES = [
 export const AMBIENT_CLASSROOM_QUIPS = [
   '老師今天看起來超兇…',
   '好刺激喔我在吃瓜！',
-  '老師腳上的藍白拖在發光耶',
+  '老師腳上的粉紅塑膠拖鞋在發光耶',
   '快看快看要開罵了！',
   '我剛剛沒講話喔老師！',
   '隔壁班都在偷看了啦',
@@ -58,14 +58,14 @@ export const AMBIENT_CLASSROOM_QUIPS = [
 
 export const COMBAT_TAUNTS = {
   angelHit: ['老師我哪裡做錯了嗎嗚嗚…', '老師手有沒有震痛？', '我只是想幫忙耶…'],
-  studentHit: ['哇好痛！', '藍白拖超準！', '老師我會寫作業了！', '飛太遠了吧！', '救命啊老師暴走了！', '看到星星了！'],
+  studentHit: ['哇好痛！', '粉紅拖鞋超準！', '老師我會寫作業了！', '飛太遠了吧！', '救命啊老師暴走了！', '看到星星了！'],
   colleagueHit: ['欸我是同事耶！', '我的咖啡！', '好啦評鑑表我自己寫！', '不要打臉！', '老師冷靜啊！'],
   dinoShield: ['我手機在錄影喔！', '打不到打不到～', '1999 正在連線中！', '敢碰我我就告你！'],
-  dinoHit: ['我的名牌包！', '手機飛出去了啦！', '這老師不講武德！', '我叫校長出來！', '救命啊藍白拖會轉彎！'],
+  dinoHit: ['我的名牌包！', '手機飛出去了啦！', '這老師不講武德！', '我叫校長出來！', '救命啊粉紅拖鞋會轉彎！'],
   pondDrop: ['撲通！掉進生態池了！！', '老師我吃到荷葉了啦！', '救命有烏龜咬我鞋子！'],
   bossLines: [
     '「就是你欺負我們家寶貝？！叫日光國小校長出來！」',
-    '「我已開直播！全台網友都在看你拿藍白拖！」',
+    '「我已開直播！全台網友都在看你拿粉紅拖鞋！」',
     '「吃我一記 1999 萬言投訴書！」',
     '「限量名牌包橫掃！給我立刻道歉！」',
     '「竟然把我的投訴單用拖鞋打回來？！」'

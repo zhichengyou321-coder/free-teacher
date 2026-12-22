@@ -125,9 +125,14 @@ Assert-Spec "裁決演出期間介面不遮擋學生（右側停靠快報、底�
   $css.Contains('body.in-verdict #desk-hud') -and $css.Contains('right: 16px;') -and $css.Contains('top: 14%;') -and
   $game.Contains("document.body.classList.add('in-verdict')")
 )
-Assert-Spec "手機觸控、快取與絲滑旋轉視角（慣性阻尼、多點隔離、🎯鎖定／↻轉身／◀▶ 與靈敏度滑桿）" (
-  $html.Contains('css/style.css?v=1.4') -and $html.Contains('js/game.js?v=1.4') -and $html.Contains('__AUTO_START_QUEUED__') -and
-  $html.Contains('btn-lock-target') -and $html.Contains('btn-turn-180') -and $html.Contains('slider-sens') -and
+Assert-Spec "移除鎖定與轉身按鈕，離開講桌開打切換為第三人稱長髮長裙女老師＋粉紅塑膠拖鞋＋綠色聯絡簿大招 (v1.5)" (
+  $html.Contains('css/style.css?v=1.5') -and $html.Contains('js/game.js?v=1.5') -and $html.Contains('__AUTO_START_QUEUED__') -and
+  -not $html.Contains('btn-lock-target') -and -not $html.Contains('btn-turn-180') -and -not $html.Contains('camera-quick-bar') -and
+  -not $css.Contains('#camera-quick-bar') -and $html.Contains('slider-sens') -and
+  $scene.Contains('createTeacherAvatar') -and $scene.Contains('hairCascade') -and $scene.Contains('skirtGroup') -and
+  $scene.Contains('createContactBookMesh') -and $scene.Contains('家庭') -and $scene.Contains('0xec4899') -and
+  $game.Contains('createTeacherAvatar') -and $game.Contains('createContactBookMesh') -and
+  $game.Contains('綠色聯絡簿風暴') -and $game.Contains('playerFacingYaw') -and $game.Contains('computeThirdPersonCameraDist') -and
   $css.Contains('touch-action: pan-y;') -and $css.Contains('touch-action: manipulation;') -and
   $game.Contains('createSafeRenderer') -and $game.Contains('lookVelYaw') -and $game.Contains('pointercancel')
 )

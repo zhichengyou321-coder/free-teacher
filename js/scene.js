@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.4';
+import * as THREE from '../vendor/three.module.min.js?v=1.5';
 
 // ===== Procedural Canvas Textures (Zero External Assets) =====
 
@@ -86,7 +86,7 @@ function createChalkboardTexture(classLabel = '春風班', subjectLabel = '自�
     ctx.fillText('三、上課搗蛋作亂 → 講桌前罰跪寫悔過書！', 50, 266, w - 258);
     ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
     ctx.font = '24px "Microsoft JhengHei", sans-serif';
-    ctx.fillText('今日提醒：老師腳上有藍白拖，說話請小心。', 50, 326, w - 258);
+    ctx.fillText('今日提醒：老師腳上有粉紅塑膠拖鞋，說話請小心。', 50, 326, w - 258);
 
     // Right column: Duty student
     ctx.fillStyle = '#fef08a';
@@ -183,25 +183,83 @@ function createBrickTexture(repX = 6, repY = 2) {
 
 function createSlipperTopTexture(isGolden = false) {
   return makeCanvasTex(128, 256, (ctx, w, h) => {
-    ctx.fillStyle = isGolden ? '#fef08a' : '#f8fafc';
+    // Classic Taiwanese Pink Plastic Slipper footbed (粉紅色塑膠拖鞋)
+    ctx.fillStyle = isGolden ? '#fef08a' : '#fbcfe8';
     ctx.fillRect(0, 0, w, h);
-    // Iconic Taiwanese blue-and-white border & inner diamond grip
-    ctx.strokeStyle = isGolden ? '#d97706' : '#1864ab';
+    ctx.strokeStyle = isGolden ? '#ec4899' : '#db2777';
     ctx.lineWidth = 18;
     ctx.strokeRect(9, 9, w - 18, h - 18);
 
-    ctx.fillStyle = isGolden ? 'rgba(217,119,6,0.22)' : 'rgba(24,100,171,0.16)';
+    // Molded anti-slip pink plastic diamond/dot grip pattern
+    ctx.fillStyle = isGolden ? 'rgba(236,72,153,0.28)' : 'rgba(219,39,119,0.24)';
     for (let y = 26; y < h - 24; y += 22) {
       for (let x = 24; x < w - 24; x += 22) {
         ctx.beginPath();
-        ctx.moveTo(x, y - 6);
-        ctx.lineTo(x + 6, y);
-        ctx.lineTo(x, y + 6);
-        ctx.lineTo(x - 6, y);
-        ctx.closePath();
+        ctx.arc(x, y, 5.5, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+    // Classic molded center heel ridge lines
+    ctx.strokeStyle = isGolden ? 'rgba(217,119,6,0.4)' : 'rgba(236,72,153,0.35)';
+    ctx.lineWidth = 4;
+    for (let y = 166; y < h - 30; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(28, y);
+      ctx.lineTo(w - 28, y);
+      ctx.stroke();
+    }
+  });
+}
+
+function createContactBookTexture() {
+  return makeCanvasTex(256, 340, (ctx, w, h) => {
+    // Iconic Taiwanese Elementary School Green Contact Book (綠色家庭聯絡簿)
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#22c55e');
+    grad.addColorStop(1, '#15803d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Dark-green book spine bar on left
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, 26, h);
+
+    // Crisp white nostalgic border frame
+    ctx.strokeStyle = '#dcfce7';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(36, 16, w - 50, h - 32);
+
+    // School header
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = 'bold 24px "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('日光國民小學', (w + 24) / 2, 56);
+
+    // Cute sun emblem
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc((w + 24) / 2, 86, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic Title Box: 家庭聯絡簿
+    ctx.fillStyle = '#f0fdf4';
+    ctx.fillRect(54, 112, w - 84, 116);
+    ctx.strokeStyle = '#166534';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(54, 112, w - 84, 116);
+
+    ctx.fillStyle = '#14532d';
+    ctx.font = 'bold 28px "Microsoft JhengHei", sans-serif';
+    ctx.fillText('家 庭', (w + 24) / 2, 152);
+    ctx.font = 'bold 40px "Microsoft JhengHei", sans-serif';
+    ctx.fillText('聯絡簿', (w + 24) / 2, 206);
+
+    // Student class & name fill lines at bottom
+    ctx.fillStyle = '#dcfce7';
+    ctx.font = 'bold 17px "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('班級：＿＿＿＿', 58, 266);
+    ctx.fillText('姓名：＿＿＿＿', 58, 298);
   });
 }
 
@@ -306,66 +364,117 @@ export function makeFaceTexture(mood = 'normal', skin = '#f5cfa5') {
   });
 }
 
-// ===== Iconic Taiwanese Blue-and-White Slipper (藍白拖) =====
+// ===== Iconic Taiwanese Pink Plastic Slipper (粉紅色塑膠拖鞋) =====
 
 const slipperTexNormal = createSlipperTopTexture(false);
 const slipperTexGold = createSlipperTopTexture(true);
 
 export function makeSlipperMesh(scale = 1, isGolden = false) {
   const g = new THREE.Group();
-  const blueMat = new THREE.MeshStandardMaterial({
-    color: isGolden ? 0xf59e0b : 0x1864ab,
-    roughness: isGolden ? 0.25 : 0.65,
-    metalness: isGolden ? 0.5 : 0.05,
-    emissive: isGolden ? 0xb45309 : 0x000000,
-    emissiveIntensity: isGolden ? 0.45 : 0
+  const pinkSoleMat = new THREE.MeshStandardMaterial({
+    color: isGolden ? 0xf59e0b : 0xec4899,
+    roughness: isGolden ? 0.22 : 0.34,
+    metalness: isGolden ? 0.45 : 0.08,
+    emissive: isGolden ? 0xd97706 : 0x9d174d,
+    emissiveIntensity: isGolden ? 0.48 : 0.1
   });
-  const whiteMat = new THREE.MeshStandardMaterial({
-    color: isGolden ? 0xfef08a : 0xf8fafc,
-    roughness: 0.55,
-    emissive: isGolden ? 0xfacc15 : 0x000000,
+  const pinkStrapMat = new THREE.MeshStandardMaterial({
+    color: isGolden ? 0xf472b6 : 0xf472b6,
+    roughness: 0.28,
+    metalness: 0.08,
+    emissive: isGolden ? 0xfacc15 : 0xdb2777,
+    emissiveIntensity: isGolden ? 0.36 : 0.14
+  });
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    color: isGolden ? 0xfef08a : 0xfce7f3,
+    roughness: 0.35,
+    emissive: isGolden ? 0xf59e0b : 0x000000,
     emissiveIntensity: isGolden ? 0.3 : 0
   });
   const topMat = new THREE.MeshStandardMaterial({
     map: isGolden ? slipperTexGold : slipperTexNormal,
-    roughness: 0.6,
-    emissive: isGolden ? 0xd97706 : 0x000000,
-    emissiveIntensity: isGolden ? 0.25 : 0
+    roughness: 0.38,
+    emissive: isGolden ? 0xd97706 : 0x831843,
+    emissiveIntensity: isGolden ? 0.28 : 0.06
   });
 
-  // Sole bottom (blue)
-  const soleBottom = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.36), blueMat);
+  // Glossy pink PVC sole bottom
+  const soleBottom = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.026, 0.36), pinkSoleMat);
   soleBottom.position.y = 0;
   g.add(soleBottom);
 
-  // Sole top footbed (white with blue diamond texture)
+  // Soft-pink plastic footbed with molded anti-slip dots
   const soleTop = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.018, 0.35), topMat);
   soleTop.position.y = 0.02;
   g.add(soleTop);
 
   // Rounded toe & heel caps
-  const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.04, 12), blueMat);
+  const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.042, 12), pinkSoleMat);
   toe.position.set(0, 0.01, -0.175);
   g.add(toe);
-  const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.04, 12), blueMat);
+  const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.042, 12), pinkSoleMat);
   heel.position.set(0, 0.01, 0.175);
   g.add(heel);
 
-  // Classic wide Taiwanese strap arch (white band with blue stripes)
+  // Glossy pink plastic strap arch with molded accent ribs
   const strapArch = new THREE.Mesh(
-    new THREE.TorusGeometry(0.072, 0.022, 8, 14, Math.PI),
-    whiteMat
+    new THREE.TorusGeometry(0.072, 0.023, 8, 14, Math.PI),
+    pinkStrapMat
   );
   strapArch.position.set(0, 0.03, -0.02);
-  strapArch.scale.set(1.05, 0.85, 2.5);
+  strapArch.scale.set(1.06, 0.86, 2.55);
   g.add(strapArch);
 
-  const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.028), blueMat);
-  stripe1.position.set(0, 0.095, -0.05);
+  const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.011, 0.024), ridgeMat);
+  stripe1.position.set(0, 0.096, -0.05);
   g.add(stripe1);
-  const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.028), blueMat);
-  stripe2.position.set(0, 0.095, 0.01);
+  const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.011, 0.024), ridgeMat);
+  stripe2.position.set(0, 0.096, 0.01);
   g.add(stripe2);
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// ===== Iconic Taiwanese Elementary School Green Contact Book (綠色聯絡簿 — Teacher Ultimate Orbit!) =====
+
+const contactBookTex = createContactBookTexture();
+
+export function createContactBookMesh(scale = 1) {
+  const g = new THREE.Group();
+  const coverMat = new THREE.MeshStandardMaterial({
+    map: contactBookTex,
+    roughness: 0.45,
+    emissive: 0x15803d,
+    emissiveIntensity: 0.38
+  });
+  const spineMat = new THREE.MeshStandardMaterial({
+    color: 0x14532d,
+    roughness: 0.6,
+    emissive: 0x052e16,
+    emissiveIntensity: 0.25
+  });
+  const pagesMat = new THREE.MeshStandardMaterial({
+    color: 0xfffef2,
+    roughness: 0.72,
+    emissive: 0xfef9c3,
+    emissiveIntensity: 0.15
+  });
+
+  // BoxGeometry face order: +X (right pages), -X (left green spine), +Y (top pages), -Y (bottom pages), +Z (front cover), -Z (back cover)
+  const book = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.62, 0.068),
+    [pagesMat, spineMat, pagesMat, pagesMat, coverMat, coverMat]
+  );
+  book.castShadow = true;
+  g.add(book);
+
+  // Subtle glowing emerald aura edge so spinning green contact books pop vividly in chaos!
+  const aura = new THREE.Mesh(
+    new THREE.BoxGeometry(0.51, 0.67, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.28 })
+  );
+  g.add(aura);
 
   g.scale.setScalar(scale);
   return g;
@@ -400,9 +509,11 @@ export function createCharacter(cfg = {}) {
   lLegMesh.position.y = -0.31;
   lLegMesh.castShadow = true;
   leftLeg.add(lLegMesh);
-  const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.25), shoeMat);
-  lShoe.position.set(0, -0.58, 0.04);
-  leftLeg.add(lShoe);
+  if (!cfg.barefoot) {
+    const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.25), shoeMat);
+    lShoe.position.set(0, -0.58, 0.04);
+    leftLeg.add(lShoe);
+  }
   bodyGroup.add(leftLeg);
 
   const rightLeg = new THREE.Group();
@@ -411,9 +522,11 @@ export function createCharacter(cfg = {}) {
   rLegMesh.position.y = -0.31;
   rLegMesh.castShadow = true;
   rightLeg.add(rLegMesh);
-  const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.25), shoeMat);
-  rShoe.position.set(0, -0.58, 0.04);
-  rightLeg.add(rShoe);
+  if (!cfg.barefoot) {
+    const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.25), shoeMat);
+    rShoe.position.set(0, -0.58, 0.04);
+    rightLeg.add(rShoe);
+  }
   bodyGroup.add(rightLeg);
 
   // Torso
@@ -670,16 +783,16 @@ export function createCharacter(cfg = {}) {
   };
 }
 
-// ===== First-Person Teacher Rig (Hands + Blue-White Slipper + Kick Foot + Ult Orbit) =====
+// ===== First-Person Teacher Rig (Blouse Hands + Pink Plastic Slipper + Kick Foot) =====
 
 export function createFirstPersonRig(camera) {
   const root = new THREE.Group();
   camera.add(root);
 
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.78 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.78 });
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5cfa5, roughness: 0.7 });
 
-  // Left arm (resting near podium / balancing in brawl)
+  // Left arm (resting near podium / balancing)
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.42, -0.34, -0.52);
   const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.42), sleeveMat);
@@ -689,7 +802,7 @@ export function createFirstPersonRig(camera) {
   leftArm.add(lSleeve, lHand);
   root.add(leftArm);
 
-  // Right arm holding iconic Taiwanese blue-and-white slipper
+  // Right arm holding iconic Taiwanese pink plastic slipper
   const rightArm = new THREE.Group();
   rightArm.position.set(0.45, -0.35, -0.58);
   const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.38), sleeveMat);
@@ -709,19 +822,24 @@ export function createFirstPersonRig(camera) {
   rightArm.add(rSleeve, rHand, slipperInHand, goldenSlipperInHand);
   root.add(rightArm);
 
-  // Right leg for Front Kick (用腳踹)
+  // Right leg for Front Kick (用腳踹 — long skirt hem + ankle + pink plastic slipper!)
   const kickLeg = new THREE.Group();
   kickLeg.position.set(0.14, -0.78, -0.35);
   kickLeg.visible = false;
-  const legPant = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.18, 0.62),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+  const legAnkle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.15, 0.42),
+    skinMat
   );
-  legPant.position.z = 0.05;
+  legAnkle.position.z = -0.08;
+  const skirtCuff = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.24, 0.34),
+    new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.8 })
+  );
+  skirtCuff.position.z = 0.22;
   const footSlipper = makeSlipperMesh(1.15, false);
   footSlipper.position.set(0, -0.02, -0.36);
   footSlipper.rotation.set(Math.PI / 2, 0, 0);
-  kickLeg.add(legPant, footSlipper);
+  kickLeg.add(legAnkle, skirtCuff, footSlipper);
   root.add(kickLeg);
 
   return {
@@ -731,6 +849,171 @@ export function createFirstPersonRig(camera) {
     slipperInHand,
     goldenSlipperInHand,
     kickLeg
+  };
+}
+
+// ===== Third-Person Playable 3D Female Teacher Avatar (Long Hair + Long Skirt + Pink Plastic Slippers!) =====
+
+export function createTeacherAvatar() {
+  const teacher = createCharacter({
+    shirt: '#fff7ed',     // Warm cream blouse for crisp visual contrast behind long dark hair
+    pants: '#f5cfa5',     // Skin-toned ankles peeking cleanly beneath the long skirt
+    hair: '#2a1810',      // Glossy rich chestnut-brown long hair
+    skin: '#f5cfa5',
+    glasses: true,
+    lanyard: true,
+    barefoot: true,
+    scale: 1.04
+  });
+
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.62 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.82 });
+  const skirtTrimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 });
+  const skirtPleatMat = new THREE.MeshStandardMaterial({ color: 0x172c49, roughness: 0.85 });
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45 });
+
+  // ===== Flowing Long Female Hair (Bangs + Side Framing Locks + Multi-Tiered Back Hair Cascade + Pink Ribbon!) =====
+  const head = teacher.parts.headGroup;
+
+  // Soft front bangs framing forehead
+  const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.11, 0.08), hairMat);
+  bangs.position.set(0, 0.165, 0.185);
+  head.add(bangs);
+
+  // Side framing locks cascading past cheeks & shoulders
+  [-0.215, 0.215].forEach(sx => {
+    const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.56, 0.26), hairMat);
+    sideLock.position.set(sx, -0.10, -0.02);
+    sideLock.castShadow = true;
+    head.add(sideLock);
+  });
+
+  // Back long hair cascade group (pivoted cleanly behind head so it gently flows while running!)
+  const hairCascade = new THREE.Group();
+  hairCascade.position.set(0, 0.04, -0.205);
+  const hairUpper = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.36, 0.12), hairMat);
+  hairUpper.position.set(0, -0.10, -0.02);
+  hairUpper.castShadow = true;
+  const hairMid = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.11), hairMat);
+  hairMid.position.set(0, -0.40, -0.045);
+  hairMid.rotation.x = 0.08;
+  hairMid.castShadow = true;
+  const hairTips = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.24, 0.09), hairMat);
+  hairTips.position.set(0, -0.65, -0.072);
+  hairTips.rotation.x = 0.12;
+  hairTips.castShadow = true;
+
+  // Cute pink half-up hair ribbon bow on the back of her long hair!
+  const bowCenter = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 0.045), ribbonMat);
+  bowCenter.position.set(0, -0.14, -0.095);
+  const bowL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.035), ribbonMat);
+  bowL.position.set(-0.075, -0.14, -0.092);
+  bowL.rotation.z = 0.2;
+  const bowR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.035), ribbonMat);
+  bowR.position.set(0.075, -0.14, -0.092);
+  bowR.rotation.z = -0.2;
+
+  hairCascade.add(hairUpper, hairMid, hairTips, bowCenter, bowL, bowR);
+  head.add(hairCascade);
+
+  // ===== Soft Cream Blouse Collar + Red Teacher Lanyard =====
+  const collar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.07, 0.29),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 })
+  );
+  collar.position.set(0, 1.24, 0);
+  teacher.bodyGroup.add(collar);
+
+  const strap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 0.24, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+  );
+  strap.position.set(0, 1.12, 0.15);
+  teacher.bodyGroup.add(strap);
+
+  // ===== Flared Pleated Long Skirt (長裙 — waist y=0.65 down to lower calves y=0.11!) =====
+  const skirtGroup = new THREE.Group();
+  skirtGroup.position.set(0, 0.65, 0);
+
+  // Waistband sash + small gold buckle
+  const waistband = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.08, 0.295), skirtPleatMat);
+  waistband.position.set(0, 0.01, 0);
+  const buckle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.09, 0.055, 0.025),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.55, roughness: 0.3 })
+  );
+  buckle.position.set(0, 0.01, 0.155);
+  skirtGroup.add(waistband, buckle);
+
+  // Graceful A-line flared long skirt body (scaled oval to drape smoothly over legs)
+  const skirtBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.245, 0.375, 0.54, 16),
+    skirtMat
+  );
+  skirtBody.position.set(0, -0.27, 0);
+  skirtBody.scale.set(1.08, 1.0, 0.80);
+  skirtBody.castShadow = true;
+  skirtBody.receiveShadow = true;
+  skirtGroup.add(skirtBody);
+
+  // Classic crisp light hem band near the bottom of the long skirt
+  const hemBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.358, 0.378, 0.05, 16),
+    skirtTrimMat
+  );
+  hemBand.position.set(0, -0.50, 0);
+  hemBand.scale.set(1.085, 1.0, 0.805);
+  skirtGroup.add(hemBand);
+
+  // Subtle vertical pleats around the long skirt for rich 3D silhouette
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const pleat = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.50, 0.03), skirtPleatMat);
+    const rx = Math.sin(a) * 0.325;
+    const rz = Math.cos(a) * 0.245;
+    pleat.position.set(rx, -0.28, rz);
+    pleat.rotation.y = a;
+    pleat.rotation.x = -0.18;
+    skirtGroup.add(pleat);
+  }
+  teacher.bodyGroup.add(skirtGroup);
+
+  // ===== Iconic Pink Plastic Slippers on BOTH Feet & Held in Right Hand! =====
+  const footSlipperL = makeSlipperMesh(0.92, false);
+  footSlipperL.position.set(0, -0.60, 0.06);
+  teacher.parts.leftLeg.add(footSlipperL);
+  const footSlipperR = makeSlipperMesh(0.92, false);
+  footSlipperR.position.set(0, -0.60, 0.06);
+  teacher.parts.rightLeg.add(footSlipperR);
+
+  const slipperInHand = makeSlipperMesh(1.36, false);
+  slipperInHand.position.set(0.06, -0.56, 0.22);
+  slipperInHand.rotation.set(Math.PI / 2 - 0.12, 0.12, -0.15);
+  teacher.parts.rightArm.add(slipperInHand);
+
+  const goldenSlipperInHand = makeSlipperMesh(1.58, true);
+  goldenSlipperInHand.position.copy(slipperInHand.position);
+  goldenSlipperInHand.rotation.copy(slipperInHand.rotation);
+  goldenSlipperInHand.visible = false;
+  teacher.parts.rightArm.add(goldenSlipperInHand);
+
+  // Subtle glowing floor ring so player ALWAYS spots the teacher instantly in chaotic brawls!
+  const playerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.56, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+  );
+  playerRing.rotation.x = -Math.PI / 2;
+  playerRing.position.y = 0.04;
+  teacher.group.add(playerRing);
+
+  teacher.group.visible = false;
+  return {
+    ...teacher,
+    slipperInHand,
+    goldenSlipperInHand,
+    playerRing,
+    skirtGroup,
+    hairCascade
   };
 }
 
@@ -1336,7 +1619,7 @@ export function createCampusWorld(scene) {
   }
 
   // Dynamically update classroom 3D back-door sign & green chalkboard when class or subject changes!
-  function updateClassVisuals(classLabel, subjectLabel = '自然科', boardNote = '老師腳上有藍白拖，說話請小心。') {
+  function updateClassVisuals(classLabel, subjectLabel = '自然科', boardNote = '老師腳上有粉紅塑膠拖鞋，說話請小心。') {
     const oldSignMap = classSign.material.map;
     classSign.material.map = createSignTexture(`${classLabel}・往校門走廊`, '#166534', '#fef9c3', '#ca8a04');
     classSign.material.needsUpdate = true;

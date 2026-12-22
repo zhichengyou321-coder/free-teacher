@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.4';
+import * as THREE from '../vendor/three.module.min.js?v=1.5';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -8,18 +8,20 @@ import {
   SUBJECT_KEYS,
   AMBIENT_CLASSROOM_QUIPS,
   COMBAT_TAUNTS
-} from './cases.js?v=1.4';
-import { audio } from './audio.js?v=1.4';
+} from './cases.js?v=1.5';
+import { audio } from './audio.js?v=1.5';
 import {
   createCampusWorld,
   createCharacter,
   createFirstPersonRig,
+  createTeacherAvatar,
   makeSlipperMesh,
+  createContactBookMesh,
   createAoERing,
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js?v=1.4';
+} from './scene.js?v=1.5';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -143,10 +145,6 @@ const dom = {
   btnKick: $('btn-kick'),
   btnDodge: $('btn-dodge'),
   btnSlap: $('btn-slap'),
-  btnTurnLeft: $('btn-turn-left'),
-  btnTurnRight: $('btn-turn-right'),
-  btnLockTarget: $('btn-lock-target'),
-  btnTurn180: $('btn-turn-180'),
   hintDeskItems: Array.from(document.querySelectorAll('.hint-desk')),
   hintBrawlItems: Array.from(document.querySelectorAll('.hint-brawl')),
   startOverlay: $('start-overlay'),
@@ -215,18 +213,22 @@ scene.add(camera);
 
 const world = createCampusWorld(scene);
 const fpRig = createFirstPersonRig(camera);
+const teacherAvatar = createTeacherAvatar();
+scene.add(teacherAvatar.group);
 const particles = new ParticleSystem(scene);
 
-// Teacher Ultimate Orbiting Slippers (world-space around player)
+// Teacher Ultimate Orbiting Green Contact Books (綠色聯絡簿風暴 — world-space around teacher!)
 const ultOrbitGroup = new THREE.Group();
 ultOrbitGroup.visible = false;
 scene.add(ultOrbitGroup);
-for (let i = 0; i < 4; i++) {
-  const s = makeSlipperMesh(2.0, true);
-  const a = (i / 4) * Math.PI * 2;
-  s.position.set(Math.cos(a) * 2.5, 1.15, Math.sin(a) * 2.5);
-  s.rotation.x = Math.PI / 2;
-  ultOrbitGroup.add(s);
+const ultBooks = [];
+for (let i = 0; i < 5; i++) {
+  const book = createContactBookMesh(1.42);
+  const a = (i / 5) * Math.PI * 2;
+  book.position.set(Math.cos(a) * 2.45, 1.18, Math.sin(a) * 2.45);
+  book.rotation.set(0.24, -a + Math.PI / 2, 0.14);
+  ultOrbitGroup.add(book);
+  ultBooks.push(book);
 }
 
 // Boomerang Slipper (world-space active projectile)
@@ -269,16 +271,18 @@ const state = {
   lungeTimer: 0,
   lungeActor: null,
 
-  // Player 3D movement & camera (smooth target-damped + mobile flick inertia!)
+  // Player 3D movement & camera (Desk = 1st-person; Brawl = 3rd-person orbit + playable 3D teacher!)
   playerPos: new THREE.Vector3(0, 0, -4.45),
   playerVel: new THREE.Vector3(),
+  playerFacingYaw: 0,
+  walkCycle: 0,
   yaw: 0,       // 0 = looking along +Z (toward students & doors!)
   pitch: -0.07,
   targetYaw: 0,
   targetPitch: -0.07,
   lookVelYaw: 0,
   lookSensitivity: loadLookSensitivity(),
-  turnHoldDir: 0, // +1 left, -1 right from mobile quick-turn buttons
+  camCurrentDist: isMobileViewport ? 4.4 : 4.05,
   vaultY: 0,
   vaultVelY: 0,
   shakeTime: 0,
@@ -335,16 +339,15 @@ const joy = { active: false, dx: 0, dy: 0, pointerId: null };
 const lookDrag = { active: false, lastX: 0, lastY: 0, startX: 0, startY: 0, lastTime: 0, pointerType: 'mouse', moved: false, pointerId: null };
 const raycaster = new THREE.Raycaster();
 
+function isBrawlPhase() {
+  return state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2';
+}
+
 function wrapAngleDelta(delta) {
   let d = delta;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return d;
-}
-
-function setTargetYawShortest(desiredYaw) {
-  state.targetYaw = state.yaw + wrapAngleDelta(desiredYaw - state.yaw);
-  state.lookVelYaw = 0;
 }
 
 function snapLook(yaw = 0, pitch = -0.07) {
@@ -353,33 +356,6 @@ function snapLook(yaw = 0, pitch = -0.07) {
   state.targetYaw = yaw;
   state.targetPitch = pitch;
   state.lookVelYaw = 0;
-}
-
-function lockNearestTarget() {
-  if (state.phase !== 'BRAWL_ACT1' && state.phase !== 'BRAWL_ACT2') return;
-  audio.ensureContext();
-  const target = (state.bossActor && state.bossActor.state !== 'knocked')
-    ? state.bossActor
-    : findNearestTarget(24, false);
-  if (!target) {
-    showToast('附近暫時沒有站著的目標！');
-    return;
-  }
-  const to = new THREE.Vector3().subVectors(target.pos, state.playerPos);
-  to.y = 0;
-  if (to.lengthSq() > 0.01) {
-    setTargetYawShortest(Math.atan2(to.x, to.z));
-    state.targetPitch = -0.05;
-    audio.playGrillPop();
-  }
-}
-
-function quickTurn180() {
-  if (state.phase !== 'BRAWL_ACT1' && state.phase !== 'BRAWL_ACT2') return;
-  audio.ensureContext();
-  state.targetYaw += Math.PI;
-  state.lookVelYaw = 0;
-  audio.playDodge();
 }
 
 // ===== Utility Helpers =====
@@ -771,7 +747,7 @@ function handleGrillBanter() {
   if (peer) {
     const peerPool = c.category === 'angel'
       ? ['根本人間小天使！', '老師快讓他自由下課！', '這孩子太暖了吧！']
-      : ['喔喔喔嗆起來了！', '他居然敢這樣回老師！', '完蛋了要吃藍白拖了！'];
+      : ['喔喔喔嗆起來了！', '他居然敢這樣回老師！', '完蛋了要吃粉紅拖鞋了！'];
     spawnBubble(randChoice(peerPool), peer.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), c.category === 'angel' ? 'cheer' : '', 2.0);
   }
 }
@@ -1595,7 +1571,7 @@ function setCombatUiVisible(visible) {
 function enterBrawlMode(initialTarget = null) {
   if (state.phase === 'START' || state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2' || state.phase === 'CUTSCENE' || state.phase === 'RESULT') return;
   cleanupVerdictScene(true);
-  fpRig.root.visible = true;
+  fpRig.root.visible = false;
   audio.ensureContext();
   audio.setBgmMode('brawl');
   audio.playDeskSlam();
@@ -1609,10 +1585,19 @@ function enterBrawlMode(initialTarget = null) {
   state.doorAngle = 0;
   state.wave2BossSpawned = false;
 
-  // Step smoothly off podium into aisle
-  state.playerPos.set(0, 0, -2.55);
+  // Step smoothly off podium cleanly into the center aisle so her full long skirt & pink slippers are unobstructed!
+  state.playerPos.set(0, 0, -1.35);
+  state.playerFacingYaw = 0;
+  state.walkCycle = 0;
+  state.camCurrentDist = isMobileViewport ? 4.4 : 4.05;
+  snapLook(0, 0.42);
   state.vaultY = 0.65;
   state.vaultVelY = 2.4;
+
+  teacherAvatar.group.visible = true;
+  teacherAvatar.group.position.set(state.playerPos.x, state.vaultY, state.playerPos.z);
+  teacherAvatar.group.rotation.y = state.playerFacingYaw;
+  teacherAvatar.setMood('angry');
 
   // Switch HUD to Brawl — NOW reveal joystick & slipper combat controls!
   document.body.classList.add('in-brawl');
@@ -1649,9 +1634,9 @@ function enterBrawlMode(initialTarget = null) {
 
   updateBrawlHUD();
   dom.brawlHint.textContent = isMobileViewport
-    ? '👈 左搖桿移動・👆 滑動畫面轉視角（或按 🎯 鎖定／↻ 轉身）'
-    : '點擊角色或按空白鍵揮藍白拖！';
-  showActBanner('第一幕・親自處理', '藍白拖三招全開！教訓全場！', 1900);
+    ? '👈 左搖桿 360° 自由跑跳・👆 滑動畫面可轉第三人稱視角'
+    : 'WASD 360° 移動（自動跨桌）・拖曳可轉第三人稱視角・空白鍵揮粉紅拖鞋！';
+  showActBanner('第一幕・親自處理', '粉紅拖鞋三招全開！教訓全場！', 1900);
 
   if (initialTarget) {
     performSlipperSlap(initialTarget);
@@ -1682,7 +1667,8 @@ function enterAct2SchoolGate(teleport = false) {
 
   if (teleport) {
     state.playerPos.set(0, 0, 19.6);
-    snapLook(0, -0.04);
+    state.playerFacingYaw = 0;
+    snapLook(0, 0.44);
   }
 
   // Clear old classroom NPCs so performance stays crisp and focus is 100% on School Gate!
@@ -1757,8 +1743,13 @@ function spawnUltimateDinoBoss() {
 
 // ===== Teacher Combat Actions (All 3 Instant + 3-KO Ultimate!) =====
 
-function getForwardVector() {
+function getCameraForwardVector() {
   return new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw)).normalize();
+}
+
+function getForwardVector() {
+  const angle = isBrawlPhase() ? state.playerFacingYaw : state.yaw;
+  return new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).normalize();
 }
 
 function findNearestTarget(maxDist = 6.5, requireInFront = false) {
@@ -1821,19 +1812,17 @@ function performSlipperSlap(forcedTarget = null) {
   state.slapCd = 0.22;
   audio.playSlipperSlap(state.combo);
 
-  const target = forcedTarget || findNearestTarget(5.4, false);
+  const target = forcedTarget || findNearestTarget(5.8, false);
   if (target) {
     const to = new THREE.Vector3().subVectors(target.pos, state.playerPos);
     to.y = 0;
     const dist = to.length();
     if (dist > 0.05) {
-      const aimYaw = Math.atan2(to.x, to.z);
-      state.yaw = state.yaw + wrapAngleDelta(aimYaw - state.yaw);
-      state.targetYaw = state.yaw;
-      state.lookVelYaw = 0;
+      // Turn the 3D teacher avatar toward the target without yanking the third-person camera!
+      state.playerFacingYaw = Math.atan2(to.x, to.z);
       // Auto-dash lunge right up to target like Free Judge!
       if (dist > 1.35) {
-        const step = Math.min(dist - 1.15, 2.3);
+        const step = Math.min(dist - 1.15, 2.35);
         state.playerPos.addScaledVector(to.normalize(), step);
       }
     }
@@ -1886,16 +1875,19 @@ function performSlipperThrow() {
   boomerang.travelTime = 0;
   boomerang.hitSet.clear();
 
-  // Start from right hand world position
-  const startPos = state.playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
+  // Start from teacher's right hand world position
+  const startPos = state.playerPos.clone().add(new THREE.Vector3(0, 1.18 + state.vaultY, 0));
   const fwd = getForwardVector();
-  // Soft auto-aim toward closest target in front cone
-  const aimTarget = findNearestTarget(16, true);
+  // Soft auto-aim toward closest target in front cone (or nearest overall in 3rd-person)
+  const aimTarget = findNearestTarget(16, true) || findNearestTarget(13, false);
   let dir = fwd.clone();
   if (aimTarget) {
     const toT = new THREE.Vector3().subVectors(aimTarget.pos, state.playerPos);
     toT.y = 0;
-    if (toT.length() > 0.5) dir.copy(toT.normalize());
+    if (toT.length() > 0.5) {
+      dir.copy(toT.normalize());
+      state.playerFacingYaw = Math.atan2(dir.x, dir.z);
+    }
   }
 
   boomerang.pos.copy(startPos).addScaledVector(dir, 0.7);
@@ -1908,6 +1900,8 @@ function performSlipperThrow() {
   // Hide hand slipper while flying!
   fpRig.slipperInHand.visible = false;
   fpRig.goldenSlipperInHand.visible = false;
+  teacherAvatar.slipperInHand.visible = false;
+  teacherAvatar.goldenSlipperInHand.visible = false;
   dom.btnThrowLabel.textContent = '回收中';
 }
 
@@ -1928,13 +1922,13 @@ function performKick() {
   audio.playKick();
   addShake(0.09, 0.16);
 
-  const fwd = getForwardVector();
-  const target = findNearestTarget(4.0, false);
+  const target = findNearestTarget(4.4, false);
   if (target) {
     const to = new THREE.Vector3().subVectors(target.pos, state.playerPos);
     to.y = 0;
     if (to.length() > 0.1) {
-      state.yaw = Math.atan2(to.x, to.z);
+      // Turn the 3D teacher avatar toward the kick target while keeping 3rd-person camera steady!
+      state.playerFacingYaw = Math.atan2(to.x, to.z);
     }
   }
 
@@ -1974,8 +1968,9 @@ function performDodge() {
   const move = getMoveInputVector();
   if (move.lengthSq() > 0.05) {
     state.dodgeDir.copy(move.normalize());
+    state.playerFacingYaw = Math.atan2(state.dodgeDir.x, state.dodgeDir.z);
   } else {
-    state.dodgeDir.copy(getForwardVector()).multiplyScalar(-1);
+    state.dodgeDir.copy(getForwardVector());
   }
   state.vaultY = Math.max(state.vaultY, 0.22);
   state.vaultVelY = 3.2;
@@ -1994,10 +1989,11 @@ function performTeacherUlt() {
   addShake(0.18, 0.35);
   dom.fxUltVig.classList.add('active');
   ultOrbitGroup.visible = true;
-  showStamp('導師大招・黃金藍白拖風暴！', 'gold', 1350);
+  showStamp('導師大招・綠色聯絡簿風暴！', 'gold', 1350);
 
-  // Instant huge radial shockwave breaking all shields & launching nearby troublemakers!
-  particles.burstShockwave(state.playerPos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xfacc15, 7.5, 0.55);
+  // Instant huge radial emerald-gold shockwave & flying sheets breaking all shields!
+  particles.burstShockwave(state.playerPos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0x22c55e, 7.5, 0.55);
+  particles.burstPapers(state.playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 18);
   for (const n of state.npcs) {
     if (n.state === 'knocked' || n.state === 'frozen') continue;
     const to = new THREE.Vector3().subVectors(n.pos, state.playerPos);
@@ -2149,19 +2145,22 @@ function triggerSunsetClockOut() {
   showActBanner('🔔 下午 4:00 放學鐘聲響起', '時間到！老師四點準時打卡下班！', 2400);
   showStamp('四點準時下班！', 'sunset', 2100);
 
-  // Dramatic 3rd-person style pull-back angle looking past teacher waving goodbye toward stunned crowd
+  // Dramatic 3rd-person sunset pull-back framing the smiling 3D teacher waving goodbye while the stunned crowd freezes behind!
   fpRig.root.visible = false;
-  const dir = getForwardVector();
-  camera.position.set(
-    state.playerPos.x + dir.x * 3.6 + 1.1,
-    2.45,
-    state.playerPos.z + dir.z * 3.6 - 1.2
-  );
-  camera.lookAt(state.playerPos.x, 1.2, state.playerPos.z);
+  teacherAvatar.group.visible = true;
+  teacherAvatar.setMood('happy');
+  const camDir = getCameraForwardVector();
+  const camX = Math.max(-6.2, Math.min(6.2, state.playerPos.x + camDir.x * 3.4 + 1.15));
+  const camZ = Math.max(-5.8, state.playerPos.z + camDir.z * 3.4 - 0.6);
+  // Turn teacher to smile & wave directly toward the camera!
+  state.playerFacingYaw = Math.atan2(camX - state.playerPos.x, camZ - state.playerPos.z);
+  teacherAvatar.group.position.set(state.playerPos.x, 0, state.playerPos.z);
+  teacherAvatar.group.rotation.y = state.playerFacingYaw;
+  camera.position.set(camX, 2.25, camZ);
+  camera.lookAt(state.playerPos.x, 1.25, state.playerPos.z);
 
   setTimeout(() => {
     const snap = captureFreezeFrame();
-    fpRig.root.visible = true;
     showResultCard(snap);
   }, 2000);
 }
@@ -2174,6 +2173,9 @@ function triggerVictoryEnding() {
   audio.playSchoolBell(true);
   audio.playFreeCheer();
   dom.fxUltVig.classList.remove('active');
+  fpRig.root.visible = false;
+  teacherAvatar.group.visible = true;
+  teacherAvatar.setMood('happy');
 
   showActBanner('校門口大獲全勝！', '恐龍家長會長飛進生態池！校園恢復和平！', 2400);
   showStamp('金牌麻辣導師！', 'gold', 2100);
@@ -2199,6 +2201,7 @@ function triggerPeacefulAdjourn() {
   camera.position.set(-2.6, 2.75, -5.2);
   camera.lookAt(0, 1.0, 0.5);
   fpRig.root.visible = false;
+  teacherAvatar.group.visible = false;
 
   setTimeout(() => {
     const snap = captureFreezeFrame();
@@ -2211,7 +2214,7 @@ function computeTeacherTitle() {
   const ko = state.stats.koTotal;
   const avgSev = state.handled > 0 ? state.severitySum / state.handled : 2;
 
-  if (state.endingType === 'victory') return '校門戰神・藍白拖傳奇';
+  if (state.endingType === 'victory') return '校門戰神・粉紅拖鞋傳奇';
   if (state.endingType === 'clock_out') {
     if (ko >= 12) return '四點準時下班的走廊戰神';
     return '四點準時下班傳奇';
@@ -2225,7 +2228,7 @@ function computeTeacherTitle() {
   }
   if (state.stats.pondDrops >= 2) return '生態池神腳導師';
   if (state.stats.throwKOs >= 4) return '百步穿楊飛鞋導師';
-  return '藍白拖無雙麻辣導師';
+  return '粉紅拖鞋無雙麻辣導師';
 }
 
 function showResultCard(snapshotDataUrl) {
@@ -2244,7 +2247,7 @@ function showResultCard(snapshotDataUrl) {
   }
 
   // Mini news headline on snapshot
-  const hl = state.lastHeadline || `${SCHOOL_NAME}${state.classLabel}今日依舊充滿歡笑與藍白拖！`;
+  const hl = state.lastHeadline || `${SCHOOL_NAME}${state.classLabel}今日依舊充滿歡笑與粉紅拖鞋！`;
   dom.resultNewsStrip.innerHTML = `<b>快報</b>${hl}`;
   dom.resultSchoolFoot.textContent = `${SCHOOL_NAME}・${state.classLabel}導師室`;
 
@@ -2370,8 +2373,10 @@ function resetToDesk() {
   state.lastHeadline = '';
   state.lastQuote = '';
   state.playerPos.set(0, 0, -4.45);
+  state.playerFacingYaw = 0;
+  state.walkCycle = 0;
+  state.camCurrentDist = isMobileViewport ? 4.4 : 4.05;
   snapLook(0, -0.07);
-  state.turnHoldDir = 0;
   state.vaultY = 0;
   state.vaultVelY = 0;
   state.ultCharge = 0;
@@ -2387,6 +2392,10 @@ function resetToDesk() {
   fpRig.root.visible = true;
   fpRig.slipperInHand.visible = true;
   fpRig.goldenSlipperInHand.visible = false;
+  teacherAvatar.group.visible = false;
+  teacherAvatar.setMood('normal');
+  teacherAvatar.slipperInHand.visible = true;
+  teacherAvatar.goldenSlipperInHand.visible = false;
   ultOrbitGroup.visible = false;
   dom.btnThrowLabel.textContent = '丟拖鞋';
 
@@ -2459,7 +2468,8 @@ function getMoveInputVector() {
 
   const v = new THREE.Vector3();
   if (Math.abs(mx) > 0.02 || Math.abs(mz) > 0.02) {
-    const fwd = getForwardVector();
+    // Always move relative to the active camera angle (so 3rd-person joystick/WASD feels intuitive!)
+    const fwd = getCameraForwardVector();
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     v.addScaledVector(fwd, mz).addScaledVector(right, mx);
     if (v.length() > 1) v.normalize();
@@ -2510,7 +2520,7 @@ function updateBoomerang(dt) {
     }
   } else {
     // Smooth homing return directly into teacher's right hand!
-    const handTarget = state.playerPos.clone().add(new THREE.Vector3(0, 1.32, 0));
+    const handTarget = state.playerPos.clone().add(new THREE.Vector3(0, 1.18 + state.vaultY, 0));
     const toHand = new THREE.Vector3().subVectors(handTarget, boomerang.pos);
     const dist = toHand.length();
     if (dist < 1.1 || boomerang.travelTime > 2.2) {
@@ -2519,6 +2529,8 @@ function updateBoomerang(dt) {
       boomerang.goldMesh.visible = false;
       fpRig.slipperInHand.visible = state.ultActiveTimer <= 0;
       fpRig.goldenSlipperInHand.visible = state.ultActiveTimer > 0;
+      teacherAvatar.slipperInHand.visible = state.ultActiveTimer <= 0;
+      teacherAvatar.goldenSlipperInHand.visible = state.ultActiveTimer > 0;
       dom.btnThrowLabel.textContent = '丟拖鞋';
       audio.playSlipperCatch();
       return;
@@ -2751,7 +2763,7 @@ function updateNpcs(dt, elapsed) {
             n.char.setShield(false);
             n.shieldTimer = 3.0;
             spawnBubble('呼…呼…手機沒電了！', n.pos.clone().add(new THREE.Vector3(0, n.char.height + 0.2, 0)), '', 1.8, n);
-            dom.brawlHint.textContent = '✨ 恐龍家長放下手機換氣了！趁現在揮藍白拖／踹進生態池！';
+            dom.brawlHint.textContent = '✨ 恐龍家長放下手機換氣了！趁現在揮粉紅拖鞋／踹進生態池！';
           }
           n.aiTimer = n.isBoss ? 2.1 : 2.8;
         }
@@ -2812,6 +2824,158 @@ function updateNpcs(dt, elapsed) {
     }
 
     n.char.group.position.copy(n.pos);
+  }
+}
+
+// ===== Third-Person Playable Teacher Animation & Wall-Safe Orbit Camera =====
+
+function getThirdPersonCamBounds() {
+  // Safe inner bounds matching the teacher's active campus zone so camera NEVER clips behind walls or ceiling!
+  if (state.phase === 'BRAWL_ACT2' || state.playerPos.z >= 18.6) {
+    return { minX: -11.4, maxX: 11.4, minZ: 16.5, maxZ: 35.8, minY: 1.25, maxY: 7.8 };
+  }
+  if (state.playerPos.z >= 6.15) {
+    return { minX: -2.85, maxX: 2.95, minZ: 5.4, maxZ: 20.5, minY: 1.25, maxY: 3.78 };
+  }
+  const nearOpenDoor = state.doorOpen && Math.abs(state.playerPos.x) < 1.55 && state.playerPos.z > 3.8;
+  return {
+    minX: -6.35,
+    maxX: 6.35,
+    minZ: -5.95,
+    maxZ: nearOpenDoor ? 9.2 : 6.05,
+    minY: 1.25,
+    maxY: nearOpenDoor ? 2.55 : 4.05
+  };
+}
+
+function computeThirdPersonCameraDist(pivot, offsetDir, desiredDist, b) {
+  let t = desiredDist;
+  const eps = 1e-4;
+  if (offsetDir.x < -eps) t = Math.min(t, (b.minX - pivot.x) / offsetDir.x);
+  if (offsetDir.x > eps) t = Math.min(t, (b.maxX - pivot.x) / offsetDir.x);
+  if (offsetDir.y < -eps) t = Math.min(t, (b.minY - pivot.y) / offsetDir.y);
+  if (offsetDir.y > eps) t = Math.min(t, (b.maxY - pivot.y) / offsetDir.y);
+  if (offsetDir.z < -eps) t = Math.min(t, (b.minZ - pivot.z) / offsetDir.z);
+  if (offsetDir.z > eps) t = Math.min(t, (b.maxZ - pivot.z) / offsetDir.z);
+
+  return Math.max(0.65, Math.min(desiredDist, t));
+}
+
+function updateTeacherAvatar(dt, elapsed, isMoving, moveVec) {
+  if (!teacherAvatar.group.visible) return;
+
+  const isUlt = state.ultActiveTimer > 0;
+  teacherAvatar.slipperInHand.visible = !boomerang.active && !isUlt;
+  teacherAvatar.goldenSlipperInHand.visible = !boomerang.active && isUlt;
+  if (teacherAvatar.playerRing) {
+    teacherAvatar.playerRing.material.color.setHex(isUlt ? 0x4ade80 : 0xf472b6);
+    teacherAvatar.playerRing.scale.setScalar(isUlt ? 1.2 + Math.sin(elapsed * 12) * 0.08 : 1.0);
+  }
+
+  const p = teacherAvatar.parts;
+  const bg = teacherAvatar.bodyGroup;
+  const skirt = teacherAvatar.skirtGroup;
+  const hair = teacherAvatar.hairCascade;
+
+  // Ending Cutscene Poses (4:00 PM Goodbye Wave / Victory Celebration!)
+  if (state.phase === 'CUTSCENE') {
+    teacherAvatar.group.position.set(state.playerPos.x, 0, state.playerPos.z);
+    teacherAvatar.group.rotation.y = state.playerFacingYaw;
+    bg.rotation.set(0, 0, 0);
+    if (skirt) skirt.rotation.set(0, 0, 0);
+    if (hair) hair.rotation.set(0.04, 0, Math.sin(elapsed * 3.5) * 0.04);
+    p.leftLeg.rotation.set(0, 0, 0);
+    p.rightLeg.rotation.set(0, 0, 0);
+    if (state.endingType === 'clock_out') {
+      bg.position.y = Math.abs(Math.sin(elapsed * 4.2)) * 0.04;
+      p.leftArm.rotation.set(-0.25, 0, -0.18);
+      p.rightArm.rotation.set(-2.55, 0, 0.25 + Math.sin(elapsed * 11) * 0.35);
+      p.headGroup.rotation.set(0, 0, Math.sin(elapsed * 5.5) * 0.08);
+    } else if (state.endingType === 'victory') {
+      bg.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.22;
+      const wv = Math.sin(elapsed * 12) * 0.28;
+      p.leftArm.rotation.set(-2.6 + wv, 0, -0.35);
+      p.rightArm.rotation.set(-2.6 - wv, 0, 0.35);
+      p.headGroup.rotation.set(-0.08, 0, Math.sin(elapsed * 6) * 0.1);
+    }
+    return;
+  }
+
+  // Smoothly face movement direction while running (unless mid-attack swing/kick!)
+  if (isMoving && state.slapAnim <= 0 && state.kickAnim <= 0 && state.dodgeTimer <= 0 && moveVec.lengthSq() > 0.002) {
+    const desiredFacing = Math.atan2(moveVec.x, moveVec.z);
+    const turnEase = 1 - Math.exp(-16 * dt);
+    state.playerFacingYaw += wrapAngleDelta(desiredFacing - state.playerFacingYaw) * turnEase;
+  }
+
+  teacherAvatar.group.position.set(state.playerPos.x, state.vaultY, state.playerPos.z);
+  teacherAvatar.group.rotation.y = state.playerFacingYaw;
+
+  // Base locomotion pose (Running / Vault Jump / Dodge / Ready Idle)
+  bg.position.y = 0;
+  bg.rotation.set(0, 0, 0);
+  p.headGroup.rotation.set(0, 0, 0);
+  if (skirt) skirt.rotation.set(0, 0, 0);
+  if (hair) hair.rotation.set(0.04, 0, 0);
+
+  if (state.dodgeTimer > 0) {
+    // Athletic forward dodge dash!
+    bg.rotation.x = 0.36;
+    if (skirt) skirt.rotation.x = 0.22;
+    if (hair) hair.rotation.x = 0.38;
+    p.leftArm.rotation.set(0.72, 0, -0.32);
+    p.rightArm.rotation.set(0.72, 0, 0.32);
+    p.leftLeg.rotation.set(-0.65, 0, 0);
+    p.rightLeg.rotation.set(0.72, 0, 0);
+  } else if (state.vaultY > 0.08) {
+    // Dynamic desk-hurdle leap!
+    bg.rotation.x = 0.16;
+    if (skirt) skirt.rotation.x = 0.14;
+    if (hair) hair.rotation.x = 0.26;
+    p.leftArm.rotation.set(-0.75, 0, -0.52);
+    p.rightArm.rotation.set(-0.95, 0, 0.45);
+    p.leftLeg.rotation.set(-0.82, 0, 0);
+    p.rightLeg.rotation.set(-0.32, 0, 0);
+  } else if (isMoving) {
+    state.walkCycle += dt * (isUlt ? 15.5 : 12.5);
+    const stride = Math.sin(state.walkCycle);
+    bg.position.y = Math.abs(stride) * 0.085;
+    bg.rotation.x = 0.12;
+    if (skirt) skirt.rotation.set(0.08, 0, stride * 0.075);
+    if (hair) hair.rotation.set(0.16 + Math.abs(stride) * 0.12, 0, -stride * 0.05);
+    p.leftLeg.rotation.set(stride * 0.62, 0, 0);
+    p.rightLeg.rotation.set(-stride * 0.62, 0, 0);
+    p.leftArm.rotation.set(-stride * 0.65, 0, -0.14);
+    p.rightArm.rotation.set(-0.55 + stride * 0.42, 0, 0.18);
+  } else {
+    bg.position.y = Math.sin(elapsed * 3.0) * 0.025;
+    if (hair) hair.rotation.set(0.04 + Math.sin(elapsed * 2.4) * 0.025, 0, 0);
+    p.leftLeg.rotation.set(0, 0, 0);
+    p.rightLeg.rotation.set(0, 0, 0);
+    p.leftArm.rotation.set(-0.18, 0, -0.12);
+    p.rightArm.rotation.set(-0.48 + Math.sin(elapsed * 3.0) * 0.05, 0, 0.16);
+  }
+
+  // Expressive combat attack overlays (Pink Plastic Slipper Slap & High Kick!)
+  if (state.slapAnim > 0) {
+    const prog = 1 - state.slapAnim / 0.28;
+    const swing = Math.sin(prog * Math.PI);
+    const side = state.combo % 2 === 1 ? 1 : -1;
+    bg.rotation.y = swing * 0.48 * side;
+    if (hair) hair.rotation.z = -swing * 0.16 * side;
+    p.rightArm.rotation.set(-1.35 - swing * 0.68, swing * 0.9 * side, 0.32 + swing * 0.92 * side);
+    p.leftArm.rotation.set(-0.5, 0, -0.45 * swing);
+  }
+  if (state.kickAnim > 0) {
+    const prog = 1 - state.kickAnim / 0.36;
+    const thrust = Math.sin(prog * Math.PI);
+    bg.rotation.x = -thrust * 0.24;
+    if (skirt) skirt.rotation.x = -thrust * 0.24;
+    if (hair) hair.rotation.x = 0.22 * thrust;
+    p.rightLeg.rotation.set(-thrust * 1.55, 0, 0);
+    p.leftLeg.rotation.set(thrust * 0.26, 0, 0);
+    p.leftArm.rotation.set(-0.55, 0, -0.55 * thrust);
+    p.rightArm.rotation.set(0.35 * thrust, 0, 0.45 * thrust);
   }
 }
 
@@ -2892,15 +3056,12 @@ function animate() {
   }
 
   // Brawl movement, timer, and Teacher Ultimate storm!
+  let brawlMoveVec = new THREE.Vector3();
   if (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') {
-    // Keyboard & mobile quick-turn button look
+    // Keyboard orbit camera look
     const turnRate = 2.4 * state.lookSensitivity;
     if (keys['ArrowLeft']) state.targetYaw += turnRate * dt;
     if (keys['ArrowRight']) state.targetYaw -= turnRate * dt;
-    if (state.turnHoldDir !== 0) {
-      state.targetYaw += state.turnHoldDir * (2.6 * state.lookSensitivity) * dt;
-      state.lookVelYaw = 0;
-    }
 
     // Smooth touch-flick inertia when thumb lifts after a quick swipe!
     if (!lookDrag.active && Math.abs(state.lookVelYaw) > 0.04) {
@@ -2908,6 +3069,11 @@ function animate() {
       state.lookVelYaw *= Math.exp(-8.5 * dt);
     } else if (!lookDrag.active) {
       state.lookVelYaw = 0;
+    }
+
+    // Gently frame forward down the narrow corridor when sprinting from Classroom -> School Gate
+    if (state.phase === 'BRAWL_ACT1' && state.playerPos.z > 6.4 && state.playerPos.z < 18.6 && !lookDrag.active && Math.abs(state.lookVelYaw) < 0.08) {
+      state.targetYaw += wrapAngleDelta(0 - state.targetYaw) * Math.min(1, 2.2 * dt);
     }
 
     // Timer countdown toward 4:00 PM Sunset Clock-Out!
@@ -2921,8 +3087,10 @@ function animate() {
     // Player movement & auto-vaulting over wooden classroom desks (Always 100% free — never immobilized!)
     if (state.dodgeTimer > 0) {
       state.playerPos.addScaledVector(state.dodgeDir, 12.5 * dt);
+      brawlMoveVec.copy(state.dodgeDir);
     } else {
       const move = getMoveInputVector();
+      brawlMoveVec.copy(move);
       const speed = state.ultActiveTimer > 0 ? 7.8 : 6.0;
       if (move.lengthSq() > 0.001) {
         state.playerPos.addScaledVector(move, speed * dt);
@@ -2949,11 +3117,15 @@ function animate() {
       }
     }
 
-    // Active Teacher Ultimate Storm (Golden Orbiting Blue-White Slippers!)
+    // Active Teacher Ultimate Storm (Orbiting Green Contact Books — 綠色聯絡簿風暴!)
     if (state.ultActiveTimer > 0) {
       state.ultActiveTimer -= dt;
-      ultOrbitGroup.position.copy(state.playerPos);
-      ultOrbitGroup.rotation.y += 9.5 * dt;
+      ultOrbitGroup.position.set(state.playerPos.x, state.vaultY, state.playerPos.z);
+      ultOrbitGroup.rotation.y += 7.2 * dt;
+      ultBooks.forEach((book, idx) => {
+        book.rotation.y += 3.6 * dt;
+        book.position.y = 1.18 + Math.sin(elapsed * 7.5 + idx * 1.25) * 0.16;
+      });
       fpRig.slipperInHand.visible = false;
       fpRig.goldenSlipperInHand.visible = !boomerang.active;
 
@@ -2995,54 +3167,98 @@ function animate() {
   state.yaw += (state.targetYaw - state.yaw) * camEase;
   state.pitch += (state.targetPitch - state.pitch) * camEase;
 
+  // Update 3D Teacher Avatar animation in Third-Person Brawl & Ending Cutscenes
+  const isMovingBrawl = isBrawlPhase() && brawlMoveVec.lengthSq() > 0.005;
+  if (isBrawlPhase() || state.phase === 'CUTSCENE') {
+    updateTeacherAvatar(dt, elapsed, isMovingBrawl, brawlMoveVec);
+  }
+
   // Camera placement (skip during freeze-frame cutscene or active choreographed verdict scene!)
   if (state.phase !== 'CUTSCENE' && state.phase !== 'RESULT' && !(state.phase === 'VERDICT' && state.verdictScene)) {
-    const isMoving = (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') && getMoveInputVector().lengthSq() > 0.05;
-    const bob = isMoving ? Math.sin(elapsed * 12) * 0.055 : Math.sin(elapsed * 1.8) * 0.012;
-    const eyeHeight = state.phase === 'DESK' || state.phase === 'VERDICT' || state.phase === 'LUNGE' ? 1.62 : 1.56;
-
     const shakeX = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeAmp : 0;
     const shakeY = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeAmp : 0;
 
-    camera.position.set(
-      state.playerPos.x + shakeX,
-      eyeHeight + state.vaultY + bob + shakeY,
-      state.playerPos.z
-    );
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = state.yaw + Math.PI; // yaw=0 faces +Z (toward students & doors!)
-    camera.rotation.x = state.pitch;
-    camera.rotation.z = 0;
+    if (isBrawlPhase()) {
+      // ===== THIRD-PERSON ACTION ORBIT CAMERA =====
+      fpRig.root.visible = false;
+      teacherAvatar.group.visible = true;
 
-    // Only draw first-person slipper/hand rig once player leaves seat to brawl (or mid-slap/kick)!
-    fpRig.root.visible = (
-      state.phase === 'BRAWL_ACT1' ||
-      state.phase === 'BRAWL_ACT2' ||
-      state.phase === 'LUNGE' ||
-      state.slapAnim > 0 ||
-      state.kickAnim > 0
-    );
+      const camPitch = Math.max(0.20, Math.min(0.78, state.pitch));
+      const cosP = Math.cos(camPitch);
+      const sinP = Math.sin(camPitch);
+      const sinY = Math.sin(state.yaw);
+      const cosY = Math.cos(state.yaw);
 
-    // First-Person Rig Animation (Slipper Swing & Front Kick!)
-    if (state.slapAnim > 0) {
-      const p = 1 - state.slapAnim / 0.28;
-      const swing = Math.sin(p * Math.PI);
-      const side = state.combo % 2 === 1 ? -1 : 1;
-      fpRig.rightArm.position.set(0.45 - swing * 0.42 * side, -0.35 + swing * 0.14, -0.58 - swing * 0.26);
-      fpRig.rightArm.rotation.set(-swing * 1.1, swing * 0.85 * side, swing * 0.7 * side);
+      const pivot = new THREE.Vector3(
+        state.playerPos.x,
+        1.32 + state.vaultY * 0.45,
+        state.playerPos.z
+      );
+      // Unit vector pointing FROM teacher pivot BACK & UP toward camera
+      const offsetDir = new THREE.Vector3(-sinY * cosP, sinP, -cosY * cosP);
+      const desiredDist = state.phase === 'BRAWL_ACT2'
+        ? (isMobileViewport ? 5.2 : 4.7)
+        : (isMobileViewport ? 4.4 : 4.05);
+      const camBounds = getThirdPersonCamBounds();
+      const safeDist = computeThirdPersonCameraDist(pivot, offsetDir, desiredDist, camBounds);
+
+      // Pull in quickly near walls; ease smoothly back out in open space
+      const distRate = safeDist < state.camCurrentDist ? 24 : 10;
+      state.camCurrentDist += (safeDist - state.camCurrentDist) * (1 - Math.exp(-distRate * dt));
+
+      const closeLift = state.camCurrentDist < 1.3 ? (1.3 - state.camCurrentDist) * 0.65 : 0;
+      const cx = Math.max(camBounds.minX, Math.min(camBounds.maxX, pivot.x + offsetDir.x * state.camCurrentDist));
+      const cy = Math.max(camBounds.minY, Math.min(camBounds.maxY, pivot.y + offsetDir.y * state.camCurrentDist + closeLift));
+      const cz = Math.max(camBounds.minZ, Math.min(camBounds.maxZ, pivot.z + offsetDir.z * state.camCurrentDist));
+
+      camera.position.set(cx + shakeX, cy + shakeY, cz);
+      camera.lookAt(
+        state.playerPos.x + sinY * 0.9,
+        1.16 + state.vaultY * 0.35,
+        state.playerPos.z + cosY * 0.9
+      );
     } else {
-      fpRig.rightArm.position.set(0.45, -0.35 + Math.sin(elapsed * 2.5) * 0.014, -0.58);
-      fpRig.rightArm.rotation.set(0, 0, 0);
-    }
+      // ===== FIRST-PERSON PODIUM / DESK CAMERA =====
+      teacherAvatar.group.visible = false;
+      const bob = Math.sin(elapsed * 1.8) * 0.012;
+      const eyeHeight = 1.62;
 
-    if (state.kickAnim > 0) {
-      const p = 1 - state.kickAnim / 0.36;
-      const thrust = Math.sin(p * Math.PI);
-      fpRig.kickLeg.visible = true;
-      fpRig.kickLeg.position.set(0.14, -0.78 + thrust * 0.56, -0.32 - thrust * 0.55);
-      fpRig.kickLeg.rotation.set(thrust * 0.35, 0, 0);
-    } else {
-      fpRig.kickLeg.visible = false;
+      camera.position.set(
+        state.playerPos.x + shakeX,
+        eyeHeight + state.vaultY + bob + shakeY,
+        state.playerPos.z
+      );
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = state.yaw + Math.PI; // yaw=0 faces +Z (toward students & doors!)
+      camera.rotation.x = state.pitch;
+      camera.rotation.z = 0;
+
+      fpRig.root.visible = (
+        state.phase === 'LUNGE' ||
+        state.slapAnim > 0 ||
+        state.kickAnim > 0
+      );
+
+      if (state.slapAnim > 0) {
+        const p = 1 - state.slapAnim / 0.28;
+        const swing = Math.sin(p * Math.PI);
+        const side = state.combo % 2 === 1 ? -1 : 1;
+        fpRig.rightArm.position.set(0.45 - swing * 0.42 * side, -0.35 + swing * 0.14, -0.58 - swing * 0.26);
+        fpRig.rightArm.rotation.set(-swing * 1.1, swing * 0.85 * side, swing * 0.7 * side);
+      } else {
+        fpRig.rightArm.position.set(0.45, -0.35 + Math.sin(elapsed * 2.5) * 0.014, -0.58);
+        fpRig.rightArm.rotation.set(0, 0, 0);
+      }
+
+      if (state.kickAnim > 0) {
+        const p = 1 - state.kickAnim / 0.36;
+        const thrust = Math.sin(p * Math.PI);
+        fpRig.kickLeg.visible = true;
+        fpRig.kickLeg.position.set(0.14, -0.78 + thrust * 0.56, -0.32 - thrust * 0.55);
+        fpRig.kickLeg.rotation.set(thrust * 0.35, 0, 0);
+      } else {
+        fpRig.kickLeg.visible = false;
+      }
     }
   }
 
@@ -3151,39 +3367,12 @@ dom.subjectFilter.addEventListener('change', e => {
   showToast(`已切換場景庫：${label}`);
 });
 
-// Combat buttons & mobile camera quick-assist controls
+// Combat buttons
 dom.btnSlap.addEventListener('click', () => performSlipperSlap());
 dom.btnThrow.addEventListener('click', performSlipperThrow);
 dom.btnKick.addEventListener('click', performKick);
 dom.btnDodge.addEventListener('click', performDodge);
 dom.btnUlt.addEventListener('click', performTeacherUlt);
-
-if (dom.btnLockTarget) {
-  dom.btnLockTarget.addEventListener('click', e => { e.stopPropagation(); lockNearestTarget(); });
-}
-if (dom.btnTurn180) {
-  dom.btnTurn180.addEventListener('click', e => { e.stopPropagation(); quickTurn180(); });
-}
-function bindHoldTurn(btn, dir) {
-  if (!btn) return;
-  const start = e => {
-    e.stopPropagation();
-    e.preventDefault();
-    audio.ensureContext();
-    state.turnHoldDir = dir;
-    try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-  };
-  const stop = e => {
-    if (e) e.stopPropagation();
-    if (state.turnHoldDir === dir) state.turnHoldDir = 0;
-  };
-  btn.addEventListener('pointerdown', start);
-  btn.addEventListener('pointerup', stop);
-  btn.addEventListener('pointercancel', stop);
-  btn.addEventListener('lostpointercapture', stop);
-}
-bindHoldTurn(dom.btnTurnLeft, 1);
-bindHoldTurn(dom.btnTurnRight, -1);
 
 // Modals & Audio
 dom.btnDossier.addEventListener('click', () => { audio.ensureContext(); dom.dossierModal.classList.remove('hidden'); });
@@ -3213,7 +3402,7 @@ if (dom.sliderSens) {
 // Result card buttons
 dom.btnRestart.addEventListener('click', resetToDesk);
 dom.btnShare.addEventListener('click', () => {
-  const txt = `【老師說了算｜${SCHOOL_NAME} ${state.classLabel}】稱號：${dom.resultTitle.textContent}｜已處理 ${state.handled} 件突發狀況｜藍白拖教訓 ${state.stats.koTotal} 人（踹進生態池 ${state.stats.pondDrops} 次）｜${dom.resultStrictLabel.textContent}！`;
+  const txt = `【老師說了算｜${SCHOOL_NAME} ${state.classLabel}】稱號：${dom.resultTitle.textContent}｜已處理 ${state.handled} 件突發狀況｜粉紅拖鞋教訓 ${state.stats.koTotal} 人（踹進生態池 ${state.stats.pondDrops} 次）｜${dom.resultStrictLabel.textContent}！`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(txt).then(() => showToast('已複製戰績到剪貼簿！')).catch(() => showToast(txt));
   } else {
@@ -3316,21 +3505,19 @@ window.addEventListener('pointermove', e => {
       lookDrag.moved = true;
     }
 
-    // Mobile touch: 2.3x more responsive horizontally + gentle speed acceleration for effortless 180° turns,
-    // and softer vertical pitch so swiping left/right doesn't wobble into the floor or ceiling!
     const userMult = state.lookSensitivity;
-    const accel = isTouch ? (1 + Math.min(0.85, Math.abs(dx) / 26)) : 1.0;
-    const sensX = (isTouch ? 0.0108 : 0.0048) * userMult * accel;
-    const sensY = (isTouch ? 0.0052 : 0.0044) * userMult;
+    const accel = isTouch ? (1 + Math.min(0.75, Math.abs(dx) / 28)) : 1.0;
+    const sensX = (isTouch ? 0.0096 : 0.0046) * userMult * accel;
+    const sensY = (isTouch ? 0.0052 : 0.0042) * userMult;
     const dYaw = -dx * sensX;
-    const dPitch = -dy * sensY;
 
     if (state.phase === 'DESK' || state.phase === 'VERDICT') {
       state.targetYaw = Math.max(-0.95, Math.min(0.95, state.targetYaw + dYaw));
-      state.targetPitch = Math.max(-0.34, Math.min(0.3, state.targetPitch + dPitch));
+      state.targetPitch = Math.max(-0.34, Math.min(0.3, state.targetPitch - dy * sensY));
     } else if (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') {
       state.targetYaw += dYaw;
-      state.targetPitch = Math.max(-0.48, Math.min(0.45, state.targetPitch + dPitch));
+      // 3rd-person orbit elevation: drag down raises camera overhead; drag up lowers behind shoulder
+      state.targetPitch = Math.max(0.20, Math.min(0.78, state.targetPitch + dy * sensY));
     }
 
     if (isTouch) {
@@ -3449,8 +3636,18 @@ window.__FREE_TEACHER__ = {
     caseId: state.currentCase?.id || null,
     npcCount: state.npcs.length,
     bossHp: state.bossActor ? state.bossActor.hp : null,
-    pondDrops: state.stats.pondDrops
+    pondDrops: state.stats.pondDrops,
+    cameraMode: isBrawlPhase() ? 'third_person' : 'first_person',
+    teacherVisible: teacherAvatar.group.visible,
+    playerFacingYaw: Number(state.playerFacingYaw.toFixed(3)),
+    camYaw: Number(state.yaw.toFixed(3))
   }),
+  triggerUltNow: () => {
+    if (state.phase === 'DESK' || state.phase === 'VERDICT') enterBrawlMode();
+    state.ultCharge = ULT_KO_COST;
+    state.ultActiveTimer = 0;
+    performTeacherUlt();
+  },
   triggerClockOut: () => triggerSunsetClockOut(),
   forceAct2: () => {
     if (state.phase === 'DESK' || state.phase === 'VERDICT') enterBrawlMode();

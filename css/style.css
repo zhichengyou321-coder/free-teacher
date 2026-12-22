@@ -102,7 +102,7 @@ button, input, select, label {
   position: absolute;
   inset: 0;
   opacity: 0;
-  box-shadow: inset 0 0 90px 26px rgba(250, 204, 21, 0.72), inset 0 0 36px 8px rgba(24, 100, 171, 0.5);
+  box-shadow: inset 0 0 90px 26px rgba(34, 197, 94, 0.72), inset 0 0 36px 10px rgba(250, 204, 21, 0.52);
   transition: opacity 0.25s ease;
 }
 #fx-ult-vignette.active {
@@ -111,8 +111,8 @@ button, input, select, label {
 }
 
 @keyframes ultPulse {
-  from { box-shadow: inset 0 0 70px 18px rgba(250, 204, 21, 0.58), inset 0 0 24px 6px rgba(24, 100, 171, 0.45); }
-  to   { box-shadow: inset 0 0 115px 34px rgba(250, 204, 21, 0.9), inset 0 0 42px 10px rgba(24, 100, 171, 0.75); }
+  from { box-shadow: inset 0 0 70px 18px rgba(34, 197, 94, 0.56), inset 0 0 24px 6px rgba(250, 204, 21, 0.44); }
+  to   { box-shadow: inset 0 0 115px 34px rgba(74, 222, 128, 0.85), inset 0 0 42px 12px rgba(250, 204, 21, 0.72); }
 }
 
 #fx-stamp {
@@ -1159,43 +1159,6 @@ button, input, select, label {
   pointer-events: none;
 }
 
-#camera-quick-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
-  border-radius: 999px;
-  background: rgba(24, 15, 8, 0.74);
-  border: 1.5px solid rgba(254, 240, 138, 0.45);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.cam-quick-btn {
-  background: linear-gradient(180deg, rgba(64, 42, 24, 0.94), rgba(38, 24, 13, 0.96));
-  color: #fef3c7;
-  border: 1px solid rgba(253, 224, 150, 0.52);
-  border-radius: 999px;
-  padding: 5px 9px;
-  font-size: 12px;
-  font-weight: 900;
-  cursor: pointer;
-  white-space: nowrap;
-  touch-action: manipulation;
-  transition: transform 0.08s, background 0.12s;
-}
-.cam-quick-btn:active {
-  transform: scale(0.92);
-  background: rgba(146, 64, 14, 0.95);
-}
-.cam-lock-btn {
-  background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
-  border-color: #93c5fd;
-  color: #fff;
-}
-
 .action-mid-row, .action-bot-row {
   display: flex;
   align-items: flex-end;
@@ -1245,8 +1208,8 @@ button, input, select, label {
 .btn-slap {
   width: 84px;
   height: 84px;
-  background: radial-gradient(circle at 35% 28%, #2563eb, #1e3a8a);
-  border-color: #dbeafe;
+  background: radial-gradient(circle at 35% 28%, #f472b6, #be185d);
+  border-color: #fce7f3;
 }
 .btn-slap .act-ico { font-size: 26px; }
 .btn-slap .act-txt { font-size: 13px; }
@@ -1261,8 +1224,8 @@ button, input, select, label {
 .btn-throw {
   width: 66px;
   height: 66px;
-  background: radial-gradient(circle at 35% 30%, #0284c7, #0c4a6e);
-  border-color: #bae6fd;
+  background: radial-gradient(circle at 35% 30%, #fb7185, #9f1239);
+  border-color: #ffe4e6;
 }
 
 .btn-kick {
@@ -1275,10 +1238,10 @@ button, input, select, label {
 .btn-ult {
   width: 68px;
   height: 68px;
-  background: radial-gradient(circle at 35% 30%, #facc15, #b45309);
+  background: radial-gradient(circle at 35% 30%, #4ade80, #15803d);
   border-color: #fef08a;
-  color: #451a03;
-  text-shadow: none;
+  color: #fefce8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .btn-ult.locked {
   background: rgba(40, 30, 20, 0.55);
@@ -1288,7 +1251,7 @@ button, input, select, label {
   cursor: default;
 }
 .btn-ult.ready {
-  box-shadow: 0 0 22px rgba(250, 204, 21, 0.95), 0 6px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 22px rgba(74, 222, 128, 0.95), 0 6px 16px rgba(0, 0, 0, 0.5);
   animation: pulseSimple 0.6s infinite alternate;
 }
 

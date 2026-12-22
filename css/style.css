@@ -1150,13 +1150,50 @@ button, input, select, label {
 
 #combat-buttons {
   position: absolute;
-  right: 18px;
-  bottom: 40px;
+  right: 14px;
+  bottom: 38px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
   pointer-events: none;
+}
+
+#camera-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(24, 15, 8, 0.74);
+  border: 1.5px solid rgba(254, 240, 138, 0.45);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.cam-quick-btn {
+  background: linear-gradient(180deg, rgba(64, 42, 24, 0.94), rgba(38, 24, 13, 0.96));
+  color: #fef3c7;
+  border: 1px solid rgba(253, 224, 150, 0.52);
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.08s, background 0.12s;
+}
+.cam-quick-btn:active {
+  transform: scale(0.92);
+  background: rgba(146, 64, 14, 0.95);
+}
+.cam-lock-btn {
+  background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
+  border-color: #93c5fd;
+  color: #fff;
 }
 
 .action-mid-row, .action-bot-row {
@@ -1403,11 +1440,19 @@ button, input, select, label {
   font-size: 15px;
   font-weight: 800;
 }
-.slider-row span { width: 48px; }
+.slider-row span { width: 68px; flex-shrink: 0; }
 .slider-row input[type="range"] {
   flex: 1;
   accent-color: #8c261f;
   height: 8px;
+}
+.slider-val {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 900;
+  color: #7c2d12;
+  min-width: 38px;
+  text-align: right;
 }
 
 .modal-footer {

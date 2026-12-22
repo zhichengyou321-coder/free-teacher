@@ -1,10 +1,10 @@
 // 日光國民小學 84 種突發情境總匯（七大主題 × 各 12 件 = 84 件）
 // 學生依嚴重程度分為：天使學生 (angel)、調皮學生 (naughty)、惡劣學生 (bad_student)
 // 另有白目同事 (colleague)、恐龍家長 (dino_parent)
-import { CASES_PART_1 } from './cases_part1.js?v=1.3';
-import { CASES_PART_2 } from './cases_part2.js?v=1.3';
-import { CASES_PART_3 } from './cases_part3.js?v=1.3';
-import { CASES_PART_4 } from './cases_part4.js?v=1.3';
+import { CASES_PART_1 } from './cases_part1.js?v=1.4';
+import { CASES_PART_2 } from './cases_part2.js?v=1.4';
+import { CASES_PART_3 } from './cases_part3.js?v=1.4';
+import { CASES_PART_4 } from './cases_part4.js?v=1.4';
 
 export const VERDICT_KEYS = ['free', 'erase', 'pond', 'slap', 'expel'];
 

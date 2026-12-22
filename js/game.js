@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.3';
+import * as THREE from '../vendor/three.module.min.js?v=1.4';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -8,8 +8,8 @@ import {
   SUBJECT_KEYS,
   AMBIENT_CLASSROOM_QUIPS,
   COMBAT_TAUNTS
-} from './cases.js?v=1.3';
-import { audio } from './audio.js?v=1.3';
+} from './cases.js?v=1.4';
+import { audio } from './audio.js?v=1.4';
 import {
   createCampusWorld,
   createCharacter,
@@ -19,7 +19,7 @@ import {
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js?v=1.3';
+} from './scene.js?v=1.4';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -29,6 +29,15 @@ const ACT2_BONUS_TIME = 55;
 const VERDICT_AUTO_NEXT = 7.0;
 const SCHOOL_NAME = '日光國民小學';
 const CLASS_STORAGE_KEY = 'free_teacher_sunlight_class_v2';
+const SENS_STORAGE_KEY = 'free_teacher_look_sens_v1';
+
+function loadLookSensitivity() {
+  try {
+    const raw = parseFloat(localStorage.getItem(SENS_STORAGE_KEY) || '');
+    if (!Number.isNaN(raw) && raw >= 0.5 && raw <= 2.0) return raw;
+  } catch { /* ignore */ }
+  return 1.0;
+}
 
 // 特色家族主題班名池（四季家族、小種子家族、晨光自然家族）
 const RANDOM_CLASS_NAMES = [
@@ -134,6 +143,10 @@ const dom = {
   btnKick: $('btn-kick'),
   btnDodge: $('btn-dodge'),
   btnSlap: $('btn-slap'),
+  btnTurnLeft: $('btn-turn-left'),
+  btnTurnRight: $('btn-turn-right'),
+  btnLockTarget: $('btn-lock-target'),
+  btnTurn180: $('btn-turn-180'),
   hintDeskItems: Array.from(document.querySelectorAll('.hint-desk')),
   hintBrawlItems: Array.from(document.querySelectorAll('.hint-brawl')),
   startOverlay: $('start-overlay'),
@@ -153,6 +166,8 @@ const dom = {
   btnCloseHelp: $('btn-close-help'),
   sliderSfx: $('slider-sfx'),
   sliderBgm: $('slider-bgm'),
+  sliderSens: $('slider-sens'),
+  sensVal: $('sens-val'),
   resultModal: $('result-modal'),
   btnShare: $('btn-share'),
   btnRestart: $('btn-restart'),
@@ -254,11 +269,16 @@ const state = {
   lungeTimer: 0,
   lungeActor: null,
 
-  // Player 3D movement & camera
+  // Player 3D movement & camera (smooth target-damped + mobile flick inertia!)
   playerPos: new THREE.Vector3(0, 0, -4.45),
   playerVel: new THREE.Vector3(),
   yaw: 0,       // 0 = looking along +Z (toward students & doors!)
   pitch: -0.07,
+  targetYaw: 0,
+  targetPitch: -0.07,
+  lookVelYaw: 0,
+  lookSensitivity: loadLookSensitivity(),
+  turnHoldDir: 0, // +1 left, -1 right from mobile quick-turn buttons
   vaultY: 0,
   vaultVelY: 0,
   shakeTime: 0,
@@ -312,8 +332,55 @@ const state = {
 // ===== Input State =====
 const keys = {};
 const joy = { active: false, dx: 0, dy: 0, pointerId: null };
-const lookDrag = { active: false, lastX: 0, lastY: 0, startX: 0, startY: 0, moved: false, pointerId: null };
+const lookDrag = { active: false, lastX: 0, lastY: 0, startX: 0, startY: 0, lastTime: 0, pointerType: 'mouse', moved: false, pointerId: null };
 const raycaster = new THREE.Raycaster();
+
+function wrapAngleDelta(delta) {
+  let d = delta;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function setTargetYawShortest(desiredYaw) {
+  state.targetYaw = state.yaw + wrapAngleDelta(desiredYaw - state.yaw);
+  state.lookVelYaw = 0;
+}
+
+function snapLook(yaw = 0, pitch = -0.07) {
+  state.yaw = yaw;
+  state.pitch = pitch;
+  state.targetYaw = yaw;
+  state.targetPitch = pitch;
+  state.lookVelYaw = 0;
+}
+
+function lockNearestTarget() {
+  if (state.phase !== 'BRAWL_ACT1' && state.phase !== 'BRAWL_ACT2') return;
+  audio.ensureContext();
+  const target = (state.bossActor && state.bossActor.state !== 'knocked')
+    ? state.bossActor
+    : findNearestTarget(24, false);
+  if (!target) {
+    showToast('附近暫時沒有站著的目標！');
+    return;
+  }
+  const to = new THREE.Vector3().subVectors(target.pos, state.playerPos);
+  to.y = 0;
+  if (to.lengthSq() > 0.01) {
+    setTargetYawShortest(Math.atan2(to.x, to.z));
+    state.targetPitch = -0.05;
+    audio.playGrillPop();
+  }
+}
+
+function quickTurn180() {
+  if (state.phase !== 'BRAWL_ACT1' && state.phase !== 'BRAWL_ACT2') return;
+  audio.ensureContext();
+  state.targetYaw += Math.PI;
+  state.lookVelYaw = 0;
+  audio.playDodge();
+}
 
 // ===== Utility Helpers =====
 function randChoice(arr) {
@@ -605,6 +672,10 @@ function loadCurrentCase() {
   const c = state.caseQueue[state.caseIdx];
   state.currentCase = c;
   state.grillStep = 0;
+  // Gently recenter view toward the next student standing at the podium
+  state.targetYaw = 0;
+  state.targetPitch = -0.07;
+  state.lookVelYaw = 0;
 
   // Remove old culprit actor
   if (state.culpritActor) {
@@ -1577,6 +1648,9 @@ function enterBrawlMode(initialTarget = null) {
   }
 
   updateBrawlHUD();
+  dom.brawlHint.textContent = isMobileViewport
+    ? '👈 左搖桿移動・👆 滑動畫面轉視角（或按 🎯 鎖定／↻ 轉身）'
+    : '點擊角色或按空白鍵揮藍白拖！';
   showActBanner('第一幕・親自處理', '藍白拖三招全開！教訓全場！', 1900);
 
   if (initialTarget) {
@@ -1608,8 +1682,7 @@ function enterAct2SchoolGate(teleport = false) {
 
   if (teleport) {
     state.playerPos.set(0, 0, 19.6);
-    state.yaw = 0;
-    state.pitch = -0.04;
+    snapLook(0, -0.04);
   }
 
   // Clear old classroom NPCs so performance stays crisp and focus is 100% on School Gate!
@@ -1754,7 +1827,10 @@ function performSlipperSlap(forcedTarget = null) {
     to.y = 0;
     const dist = to.length();
     if (dist > 0.05) {
-      state.yaw = Math.atan2(to.x, to.z);
+      const aimYaw = Math.atan2(to.x, to.z);
+      state.yaw = state.yaw + wrapAngleDelta(aimYaw - state.yaw);
+      state.targetYaw = state.yaw;
+      state.lookVelYaw = 0;
       // Auto-dash lunge right up to target like Free Judge!
       if (dist > 1.35) {
         const step = Math.min(dist - 1.15, 2.3);
@@ -2294,8 +2370,8 @@ function resetToDesk() {
   state.lastHeadline = '';
   state.lastQuote = '';
   state.playerPos.set(0, 0, -4.45);
-  state.yaw = 0;
-  state.pitch = -0.07;
+  snapLook(0, -0.07);
+  state.turnHoldDir = 0;
   state.vaultY = 0;
   state.vaultVelY = 0;
   state.ultCharge = 0;
@@ -2817,9 +2893,22 @@ function animate() {
 
   // Brawl movement, timer, and Teacher Ultimate storm!
   if (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') {
-    // Keyboard look
-    if (keys['ArrowLeft']) state.yaw += 2.2 * dt;
-    if (keys['ArrowRight']) state.yaw -= 2.2 * dt;
+    // Keyboard & mobile quick-turn button look
+    const turnRate = 2.4 * state.lookSensitivity;
+    if (keys['ArrowLeft']) state.targetYaw += turnRate * dt;
+    if (keys['ArrowRight']) state.targetYaw -= turnRate * dt;
+    if (state.turnHoldDir !== 0) {
+      state.targetYaw += state.turnHoldDir * (2.6 * state.lookSensitivity) * dt;
+      state.lookVelYaw = 0;
+    }
+
+    // Smooth touch-flick inertia when thumb lifts after a quick swipe!
+    if (!lookDrag.active && Math.abs(state.lookVelYaw) > 0.04) {
+      state.targetYaw += state.lookVelYaw * dt;
+      state.lookVelYaw *= Math.exp(-8.5 * dt);
+    } else if (!lookDrag.active) {
+      state.lookVelYaw = 0;
+    }
 
     // Timer countdown toward 4:00 PM Sunset Clock-Out!
     state.brawlTimer -= dt;
@@ -2891,9 +2980,20 @@ function animate() {
     }
   } else if (state.phase === 'DESK') {
     // Allow subtle looking around while seated
-    if (keys['ArrowLeft']) state.yaw = Math.min(0.65, state.yaw + 1.4 * dt);
-    if (keys['ArrowRight']) state.yaw = Math.max(-0.65, state.yaw - 1.4 * dt);
+    if (keys['ArrowLeft']) state.targetYaw = Math.min(0.95, state.targetYaw + 1.6 * dt);
+    if (keys['ArrowRight']) state.targetYaw = Math.max(-0.95, state.targetYaw - 1.6 * dt);
+    if (!lookDrag.active && Math.abs(state.lookVelYaw) > 0.04) {
+      state.targetYaw = Math.max(-0.95, Math.min(0.95, state.targetYaw + state.lookVelYaw * dt));
+      state.lookVelYaw *= Math.exp(-9.5 * dt);
+    } else if (!lookDrag.active) {
+      state.lookVelYaw = 0;
+    }
   }
+
+  // Silky frame-rate-independent camera damping toward targetYaw / targetPitch (zero touch jitter!)
+  const camEase = 1 - Math.exp(-22 * dt);
+  state.yaw += (state.targetYaw - state.yaw) * camEase;
+  state.pitch += (state.targetPitch - state.pitch) * camEase;
 
   // Camera placement (skip during freeze-frame cutscene or active choreographed verdict scene!)
   if (state.phase !== 'CUTSCENE' && state.phase !== 'RESULT' && !(state.phase === 'VERDICT' && state.verdictScene)) {
@@ -3051,12 +3151,39 @@ dom.subjectFilter.addEventListener('change', e => {
   showToast(`已切換場景庫：${label}`);
 });
 
-// Combat buttons
+// Combat buttons & mobile camera quick-assist controls
 dom.btnSlap.addEventListener('click', () => performSlipperSlap());
 dom.btnThrow.addEventListener('click', performSlipperThrow);
 dom.btnKick.addEventListener('click', performKick);
 dom.btnDodge.addEventListener('click', performDodge);
 dom.btnUlt.addEventListener('click', performTeacherUlt);
+
+if (dom.btnLockTarget) {
+  dom.btnLockTarget.addEventListener('click', e => { e.stopPropagation(); lockNearestTarget(); });
+}
+if (dom.btnTurn180) {
+  dom.btnTurn180.addEventListener('click', e => { e.stopPropagation(); quickTurn180(); });
+}
+function bindHoldTurn(btn, dir) {
+  if (!btn) return;
+  const start = e => {
+    e.stopPropagation();
+    e.preventDefault();
+    audio.ensureContext();
+    state.turnHoldDir = dir;
+    try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  };
+  const stop = e => {
+    if (e) e.stopPropagation();
+    if (state.turnHoldDir === dir) state.turnHoldDir = 0;
+  };
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', stop);
+  btn.addEventListener('pointercancel', stop);
+  btn.addEventListener('lostpointercapture', stop);
+}
+bindHoldTurn(dom.btnTurnLeft, 1);
+bindHoldTurn(dom.btnTurnRight, -1);
 
 // Modals & Audio
 dom.btnDossier.addEventListener('click', () => { audio.ensureContext(); dom.dossierModal.classList.remove('hidden'); });
@@ -3073,6 +3200,15 @@ dom.btnAudio.addEventListener('click', () => {
 });
 dom.sliderSfx.addEventListener('input', e => audio.setSfxVolume(Number(e.target.value) / 100));
 dom.sliderBgm.addEventListener('input', e => audio.setBgmVolume(Number(e.target.value) / 100));
+if (dom.sliderSens) {
+  dom.sliderSens.value = String(Math.round(state.lookSensitivity * 100));
+  if (dom.sensVal) dom.sensVal.textContent = `${state.lookSensitivity.toFixed(1)}x`;
+  dom.sliderSens.addEventListener('input', e => {
+    state.lookSensitivity = Math.max(0.5, Math.min(2.0, Number(e.target.value) / 100));
+    if (dom.sensVal) dom.sensVal.textContent = `${state.lookSensitivity.toFixed(1)}x`;
+    try { localStorage.setItem(SENS_STORAGE_KEY, String(state.lookSensitivity)); } catch { /* ignore */ }
+  });
+}
 
 // Result card buttons
 dom.btnRestart.addEventListener('click', resetToDesk);
@@ -3142,9 +3278,10 @@ window.addEventListener('keyup', e => {
   keys[e.code] = false;
 });
 
-// Canvas pointer drag (look around) & click NPC directly to jump off podium and smack them!
+// Canvas pointer drag (smooth mobile touch acceleration + flick inertia + true multi-touch isolation!)
 dom.canvas.addEventListener('pointerdown', e => {
   if (state.phase === 'START') return;
+  if (lookDrag.active || (joy.active && e.pointerId === joy.pointerId)) return;
   audio.ensureContext();
   if (e.button === 2) {
     performKick();
@@ -3152,29 +3289,53 @@ dom.canvas.addEventListener('pointerdown', e => {
   }
   lookDrag.active = true;
   lookDrag.pointerId = e.pointerId;
+  lookDrag.pointerType = e.pointerType || 'mouse';
   lookDrag.lastX = e.clientX;
   lookDrag.lastY = e.clientY;
   lookDrag.startX = e.clientX;
   lookDrag.startY = e.clientY;
+  lookDrag.lastTime = performance.now();
   lookDrag.moved = false;
+  state.lookVelYaw = 0;
+  try { dom.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
 });
 
 window.addEventListener('pointermove', e => {
   if (lookDrag.active && e.pointerId === lookDrag.pointerId) {
+    const now = performance.now();
+    const stepDt = Math.max(0.008, Math.min(0.06, (now - lookDrag.lastTime) / 1000));
     const dx = e.clientX - lookDrag.lastX;
     const dy = e.clientY - lookDrag.lastY;
     lookDrag.lastX = e.clientX;
     lookDrag.lastY = e.clientY;
-    if (Math.hypot(e.clientX - lookDrag.startX, e.clientY - lookDrag.startY) > 7) {
+    lookDrag.lastTime = now;
+
+    const isTouch = lookDrag.pointerType === 'touch';
+    const moveThreshold = isTouch ? 14 : 7;
+    if (Math.hypot(e.clientX - lookDrag.startX, e.clientY - lookDrag.startY) > moveThreshold) {
       lookDrag.moved = true;
     }
-    const sens = 0.0046;
+
+    // Mobile touch: 2.3x more responsive horizontally + gentle speed acceleration for effortless 180° turns,
+    // and softer vertical pitch so swiping left/right doesn't wobble into the floor or ceiling!
+    const userMult = state.lookSensitivity;
+    const accel = isTouch ? (1 + Math.min(0.85, Math.abs(dx) / 26)) : 1.0;
+    const sensX = (isTouch ? 0.0108 : 0.0048) * userMult * accel;
+    const sensY = (isTouch ? 0.0052 : 0.0044) * userMult;
+    const dYaw = -dx * sensX;
+    const dPitch = -dy * sensY;
+
     if (state.phase === 'DESK' || state.phase === 'VERDICT') {
-      state.yaw = Math.max(-0.75, Math.min(0.75, state.yaw - dx * sens));
-      state.pitch = Math.max(-0.32, Math.min(0.28, state.pitch - dy * sens));
+      state.targetYaw = Math.max(-0.95, Math.min(0.95, state.targetYaw + dYaw));
+      state.targetPitch = Math.max(-0.34, Math.min(0.3, state.targetPitch + dPitch));
     } else if (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') {
-      state.yaw -= dx * sens;
-      state.pitch = Math.max(-0.48, Math.min(0.45, state.pitch - dy * sens));
+      state.targetYaw += dYaw;
+      state.targetPitch = Math.max(-0.48, Math.min(0.45, state.targetPitch + dPitch));
+    }
+
+    if (isTouch) {
+      const instVel = Math.max(-10, Math.min(10, dYaw / stepDt));
+      state.lookVelYaw = state.lookVelYaw * 0.45 + instVel * 0.55;
     }
   }
 
@@ -3183,11 +3344,17 @@ window.addEventListener('pointermove', e => {
   }
 });
 
-window.addEventListener('pointerup', e => {
+function releasePointer(e, isCancel = false) {
   if (lookDrag.active && e.pointerId === lookDrag.pointerId) {
+    const wasTouch = lookDrag.pointerType === 'touch';
+    const didMove = lookDrag.moved;
     lookDrag.active = false;
-    if (!lookDrag.moved && (state.phase === 'DESK' || state.phase === 'VERDICT' || state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2')) {
-      // Raycast to see if player clicked directly on an NPC!
+    lookDrag.pointerId = null;
+    if (isCancel || !didMove) {
+      state.lookVelYaw = 0;
+    }
+    if (!isCancel && !didMove && (state.phase === 'DESK' || state.phase === 'VERDICT' || state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2')) {
+      // Raycast to see if player tapped directly on an NPC!
       const rect = dom.canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -3203,7 +3370,8 @@ window.addEventListener('pointerup', e => {
         if (hitNpc) {
           performSlipperSlap(hitNpc);
         }
-      } else if (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2') {
+      } else if (!wasTouch && (state.phase === 'BRAWL_ACT1' || state.phase === 'BRAWL_ACT2')) {
+        // On desktop mouse, empty click swings slipper; on mobile touch, keep empty taps from fighting camera aim!
         performSlipperSlap();
       }
     }
@@ -3211,11 +3379,17 @@ window.addEventListener('pointerup', e => {
 
   if (joy.active && e.pointerId === joy.pointerId) {
     joy.active = false;
+    joy.pointerId = null;
     joy.dx = 0;
     joy.dy = 0;
     dom.joystickKnob.style.transform = 'translate(0px, 0px)';
   }
-});
+}
+
+window.addEventListener('pointerup', e => releasePointer(e, false));
+window.addEventListener('pointercancel', e => releasePointer(e, true));
+dom.canvas.addEventListener('lostpointercapture', e => releasePointer(e, true));
+dom.joystickBase.addEventListener('lostpointercapture', e => releasePointer(e, true));
 
 dom.canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -3243,9 +3417,11 @@ function updateJoystickFromEvent(e) {
 
 dom.joystickBase.addEventListener('pointerdown', e => {
   e.stopPropagation();
+  if (joy.active) return;
   audio.ensureContext();
   joy.active = true;
   joy.pointerId = e.pointerId;
+  try { dom.joystickBase.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   updateJoystickFromEvent(e);
   if (state.phase === 'DESK' || state.phase === 'VERDICT') {
     enterBrawlMode();

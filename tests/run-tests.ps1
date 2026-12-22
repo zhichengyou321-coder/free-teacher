@@ -125,10 +125,11 @@ Assert-Spec "裁決演出期間介面不遮擋學生（右側停靠快報、底�
   $css.Contains('body.in-verdict #desk-hud') -and $css.Contains('right: 16px;') -and $css.Contains('top: 14%;') -and
   $game.Contains("document.body.classList.add('in-verdict')")
 )
-Assert-Spec "手機觸控與快取相容防護（移除 body touch-action:none、版本快取參數、安全 WebGL 與早按排隊）" (
-  $html.Contains('css/style.css?v=1.3') -and $html.Contains('js/game.js?v=1.3') -and $html.Contains('__AUTO_START_QUEUED__') -and
+Assert-Spec "手機觸控、快取與絲滑旋轉視角（慣性阻尼、多點隔離、🎯鎖定／↻轉身／◀▶ 與靈敏度滑桿）" (
+  $html.Contains('css/style.css?v=1.4') -and $html.Contains('js/game.js?v=1.4') -and $html.Contains('__AUTO_START_QUEUED__') -and
+  $html.Contains('btn-lock-target') -and $html.Contains('btn-turn-180') -and $html.Contains('slider-sens') -and
   $css.Contains('touch-action: pan-y;') -and $css.Contains('touch-action: manipulation;') -and
-  $game.Contains('createSafeRenderer') -and $game.Contains('__GAME_READY__')
+  $game.Contains('createSafeRenderer') -and $game.Contains('lookVelYaw') -and $game.Contains('pointercancel')
 )
 Assert-Spec "原有根目錄《教室無雙》專案完整保留未受覆蓋" (Test-Path (Join-Path (Split-Path -Parent $root) 'index.html') -PathType Leaf)
 

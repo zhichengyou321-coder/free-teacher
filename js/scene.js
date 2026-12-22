@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js?v=1.3';
+import * as THREE from '../vendor/three.module.min.js?v=1.4';
 
 // ===== Procedural Canvas Textures (Zero External Assets) =====
 

@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js?v=1.3';
 import {
   CLASSROOM_CASES,
   VERDICT_KEYS,
@@ -8,8 +8,8 @@ import {
   SUBJECT_KEYS,
   AMBIENT_CLASSROOM_QUIPS,
   COMBAT_TAUNTS
-} from './cases.js';
-import { audio } from './audio.js';
+} from './cases.js?v=1.3';
+import { audio } from './audio.js?v=1.3';
 import {
   createCampusWorld,
   createCharacter,
@@ -19,7 +19,7 @@ import {
   createProjectileMesh,
   createRepentanceLetterProps,
   ParticleSystem
-} from './scene.js';
+} from './scene.js?v=1.3';
 
 // ===== Constants =====
 const ACT1_DOOR_GOAL = 8; // KOs to burst open classroom doors to school gate
@@ -171,15 +171,27 @@ const dom = {
   toast: $('toast')
 };
 
-// ===== Three.js Setup =====
-const renderer = new THREE.WebGLRenderer({
-  canvas: dom.canvas,
-  antialias: true,
-  preserveDrawingBuffer: true // Allows instant freeze-frame capture for result card!
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// ===== Three.js Setup (Mobile-Safe Progressive WebGL Fallback) =====
+const isMobileViewport = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.innerWidth <= 768;
+
+function createSafeRenderer(canvas) {
+  const attempts = [
+    { canvas, antialias: !isMobileViewport, preserveDrawingBuffer: true, powerPreference: 'high-performance' },
+    { canvas, antialias: false, preserveDrawingBuffer: true },
+    { canvas, antialias: false, preserveDrawingBuffer: false }
+  ];
+  for (const opts of attempts) {
+    try {
+      return new THREE.WebGLRenderer(opts);
+    } catch { /* try lighter WebGL context on mobile WebViews */ }
+  }
+  throw new Error('WebGL unavailable');
+}
+
+const renderer = createSafeRenderer(dom.canvas);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobileViewport;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -2338,8 +2350,12 @@ function showPreGameClassPrompt() {
 }
 
 function startFromPreGame() {
+  if (state.phase !== 'START') return;
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
   audio.ensureContext();
-  const cRaw = dom.startInputClass.value.trim();
+  const cRaw = dom.startInputClass ? dom.startInputClass.value.trim() : '';
   const clsObj = !cRaw ? generateRandomClassName() : normalizeClassName(cRaw);
   applyClassName(clsObj, true);
 
@@ -2960,6 +2976,7 @@ dom.btnLeaveSeat.addEventListener('click', () => enterBrawlMode());
 
 // Pre-Game Class Registration Form (Blank = Auto-Generate!)
 function updateStartPreview() {
+  if (!dom.startInputClass || !dom.startClassPreview) return;
   const cRaw = dom.startInputClass.value.trim().replace(/班+$/u, '');
   if (!cRaw) {
     dom.startClassPreview.textContent = '留白將自動隨機分班！';
@@ -2967,16 +2984,26 @@ function updateStartPreview() {
   }
   dom.startClassPreview.textContent = `${SCHOOL_NAME}・${cRaw}班`;
 }
-dom.startInputClass.addEventListener('input', updateStartPreview);
-dom.startInputClass.addEventListener('keydown', e => { if (e.key === 'Enter') startFromPreGame(); });
-dom.btnStartRandom.addEventListener('click', () => {
-  audio.ensureContext();
-  audio.playGrillPop();
-  const rnd = generateRandomClassName(dom.startInputClass.value.trim().replace(/班+$/u, ''));
-  dom.startInputClass.value = rnd.name;
-  dom.startClassPreview.textContent = `${SCHOOL_NAME}・${rnd.label}`;
-});
-dom.btnStartGame.addEventListener('click', startFromPreGame);
+if (dom.startInputClass) {
+  dom.startInputClass.addEventListener('input', updateStartPreview);
+  dom.startInputClass.addEventListener('keydown', e => { if (e.key === 'Enter') startFromPreGame(); });
+}
+if (dom.btnStartRandom) {
+  dom.btnStartRandom.addEventListener('click', () => {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    audio.ensureContext();
+    audio.playGrillPop();
+    const cur = dom.startInputClass ? dom.startInputClass.value.trim().replace(/班+$/u, '') : '';
+    const rnd = generateRandomClassName(cur);
+    if (dom.startInputClass) dom.startInputClass.value = rnd.name;
+    if (dom.startClassPreview) dom.startClassPreview.textContent = `${SCHOOL_NAME}・${rnd.label}`;
+  });
+}
+if (dom.btnStartGame) {
+  dom.btnStartGame.addEventListener('click', startFromPreGame);
+}
 
 // Class Setup Modal (Custom Input OR Auto-Random Generator!)
 function updateClassPreview() {
@@ -3117,6 +3144,7 @@ window.addEventListener('keyup', e => {
 
 // Canvas pointer drag (look around) & click NPC directly to jump off podium and smack them!
 dom.canvas.addEventListener('pointerdown', e => {
+  if (state.phase === 'START') return;
   audio.ensureContext();
   if (e.button === 2) {
     performKick();
@@ -3265,5 +3293,11 @@ window.__FREE_TEACHER__ = {
 };
 
 // ===== Boot Game with Pre-Game Class Setup Overlay (Blank = Auto-Generate!) =====
+window.__GAME_READY__ = true;
 showPreGameClassPrompt();
 animate();
+if (window.__AUTO_START_QUEUED__) {
+  window.__AUTO_START_QUEUED__ = false;
+  if (dom.btnStartGame) dom.btnStartGame.textContent = '🔔 鐘響上課・進入教室！';
+  startFromPreGame();
+}

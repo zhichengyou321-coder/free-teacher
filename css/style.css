@@ -26,11 +26,16 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #1a120b;
   font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
   color: var(--ink);
-  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, label {
+  touch-action: manipulation;
 }
 
 #app {
@@ -45,6 +50,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: grab;
+  touch-action: none;
 }
 #game-canvas:active {
   cursor: grabbing;
@@ -1097,6 +1103,7 @@ html, body {
   align-items: center;
   gap: 5px;
   pointer-events: auto;
+  touch-action: none;
 }
 
 #joystick-label {
@@ -1121,6 +1128,7 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: none;
 }
 
 #joystick-knob {
@@ -1278,13 +1286,17 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
+  touch-action: pan-y;
 }
 
 .modal-paper {
   width: min(560px, 94vw);
-  max-height: 88vh;
+  max-height: 92dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: repeating-linear-gradient(
     to bottom,
     #f9f2e2 0px,
@@ -1870,5 +1882,62 @@ body.in-verdict .desk-sub-caption {
     width: auto;
     min-width: 92px;
     padding: 8px 10px;
+  }
+  /* Compact mobile cover so the Start button is ALWAYS 100% visible without scrolling even on iPhone SE (375x667)! */
+  .start-paper {
+    padding: 13px 14px 14px;
+  }
+  .start-school-kicker {
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+  .paper-title.start-main-title {
+    font-size: 26px;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+  }
+  .start-tagline {
+    font-size: 12.5px;
+    margin-bottom: 7px;
+  }
+  .start-story-note {
+    padding: 7px 10px;
+    margin-bottom: 9px;
+    font-size: 12px;
+    line-height: 1.44;
+  }
+  .start-story-note p + p {
+    margin-top: 4px;
+  }
+  .start-ps-note {
+    font-size: 11px;
+    padding-top: 3px;
+  }
+  .class-intro {
+    font-size: 12.5px;
+    margin-bottom: 7px;
+  }
+  .class-preview-box {
+    padding: 6px 10px;
+    margin-bottom: 9px;
+    font-size: 13px;
+  }
+  .class-preview-box strong {
+    font-size: 14.5px;
+  }
+  .class-form-row {
+    margin-bottom: 11px;
+  }
+  .class-field input {
+    width: 162px;
+    padding: 6px 10px;
+    font-size: 15px;
+  }
+  .class-modal-actions {
+    gap: 8px;
+  }
+  .start-go-btn {
+    padding: 10px 18px;
+    font-size: 15px;
   }
 }

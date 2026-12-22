@@ -79,7 +79,11 @@ Assert-Spec "學生分為『天使 ($angelCnt)』『調皮 ($naughtyCnt)』『�
   $scene.Contains('haloRing') -and $css.Contains('.role-tag.angel')
 )
 
-# 4. Copy updates: 親自物理感化! / 離開講桌開打 / 聯絡簿 / 日光國民小學 / 四點準時下班 / 隔天上班
+# 4. Copy updates: 老師說了算封面 / 親自物理感化! / 離開講桌開打 / 聯絡簿 / 日光國民小學 / 四點準時下班 / 隔天上班
+Assert-Spec "封面改名為『老師說了算』、移除條列規格標籤，並加入幽默教師紓壓註解" (
+  $html.Contains('>老師說了算</h1>') -and $html.Contains('start-story-note') -and $html.Contains('紓壓') -and
+  -not $html.Contains('start-feature-pills') -and -not $html.Contains('84 種七大主題事件')
+)
 Assert-Spec "已改為『親自物理感化！』且無舊文案" (
   $html.Contains('親自物理感化！') -and -not $html.Contains('親自感化！') -and -not $html.Contains('敲擊講桌木牌裁決')
 )

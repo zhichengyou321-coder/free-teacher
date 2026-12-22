@@ -3064,7 +3064,7 @@ dom.sliderBgm.addEventListener('input', e => audio.setBgmVolume(Number(e.target.
 // Result card buttons
 dom.btnRestart.addEventListener('click', resetToDesk);
 dom.btnShare.addEventListener('click', () => {
-  const txt = `【${SCHOOL_NAME} ${state.classLabel}・隨心所欲的老師】稱號：${dom.resultTitle.textContent}｜已處理 ${state.handled} 件突發狀況｜藍白拖教訓 ${state.stats.koTotal} 人（踹進生態池 ${state.stats.pondDrops} 次）｜${dom.resultStrictLabel.textContent}！`;
+  const txt = `【老師說了算｜${SCHOOL_NAME} ${state.classLabel}】稱號：${dom.resultTitle.textContent}｜已處理 ${state.handled} 件突發狀況｜藍白拖教訓 ${state.stats.koTotal} 人（踹進生態池 ${state.stats.pondDrops} 次）｜${dom.resultStrictLabel.textContent}！`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(txt).then(() => showToast('已複製戰績到剪貼簿！')).catch(() => showToast(txt));
   } else {
